@@ -15,7 +15,7 @@ window.VditorI18n = {
   'check': 'قائمة المهام',
   'close': 'إغلاق',
   'code': 'كتلة الكود',
-  'code-theme': 'معاينة سمة الكود',
+  'code-theme': 'معاينة سمة كتلة الكود',
   'column': 'عمود',
   'comment': 'تعليق',
   'confirm': 'تأكيد',
