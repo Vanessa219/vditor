@@ -367,6 +367,7 @@ interface ITips {
 }
 
 interface II18n {
+    ar_SA: ITips;
     de_DE: ITips;
     en_US: ITips;
     es_ES: ITips;
