@@ -160,6 +160,10 @@ export const hotkeyEvent = (vditor: IVditor, editorElement: HTMLElement) => {
         if (!event.isComposing && vditor.options.keydown) {
             vditor.options.keydown(event);
         }
+        if (!event.isComposing && isCtrl(event) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "c") {
+            // 复制保留原生 copy 事件，避免撤销记录在取出剪贴板内容前改写选区。
+            return;
+        }
         // hint: 上下选择
         if ((vditor.options.hint.extend.length > 1 || vditor.toolbar.elements.emoji) &&
             vditor.hint.select(event, vditor)) {

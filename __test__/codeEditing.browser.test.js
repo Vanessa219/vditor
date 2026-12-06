@@ -93,6 +93,46 @@ describe("highlighted code editing", () => {
     };
 
     for (const mode of ["ir", "wysiwyg"]) {
+        it(`copies the full ${mode} code selection repeatedly without mutating it`, async () => {
+            await openEditor(mode);
+            await page.waitForFunction(() => window.source()?.querySelector(".hljs-keyword"));
+            await page.click(`.vditor-${mode}__preview`);
+            const modifier = process.platform === "darwin" ? "Meta" : "Control";
+            await page.evaluate(() => {
+                window.place(3);
+                const selection = getSelection();
+                const code = window.source();
+                const range = document.createRange();
+                range.selectNodeContents(code);
+                selection.removeAllRanges();
+                selection.addRange(range);
+                window.selectedCode = () => [selection.anchorNode, selection.anchorOffset,
+                    selection.focusNode, selection.focusOffset, selection.getRangeAt(0).toString()];
+                window.codeBeforeCopy = window.selectedCode();
+                window.codeMutationCount = 0;
+                new MutationObserver(records => {window.codeMutationCount += records.length;})
+                    .observe(code, {childList: true, subtree: true, characterData: true});
+                window.copiedCode = [];
+                code.closest('[contenteditable="true"]').addEventListener("copy",
+                    event => window.copiedCode.push(event.clipboardData.getData("text/plain")));
+            });
+            expect(await page.evaluate(() => getSelection().getRangeAt(0).toString())).toBe("const answer = 1;\n");
+            for (let attempt = 0; attempt < 3; attempt++) {
+                await page.keyboard.down(modifier);
+                try {
+                    await page.keyboard.press("c", {commands: ["Copy"]});
+                } finally {
+                    await page.keyboard.up(modifier);
+                }
+                expect(await page.evaluate(() => window.selectedCode().every((value, index) =>
+                    value === window.codeBeforeCopy[index]))).toBe(true);
+            }
+            expect(await page.evaluate(() => window.copiedCode.map(text => text.trimEnd())))
+                .toEqual(Array(3).fill("const answer = 1;"));
+            expect(await page.evaluate(() => window.codeMutationCount)).toBe(0);
+            expect(await page.evaluate(() => window.editor.getValue())).toBe(markdown);
+        });
+
         it(`restores ${mode} preview highlighting when undo reaches the initial snapshot`, async () => {
             await openEditor(mode, {value: ""});
             await page.evaluate(markdown => window.editor.setValue(markdown, true), markdown);
