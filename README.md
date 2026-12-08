@@ -400,6 +400,8 @@ new Vditor('vditor', {
 |--------|-----------|------|
 | enable | 是否启用多媒体渲染 | true |
 
+设置 `options.preview.render.diagram.enable` 为 `false` 可以关闭内置图表渲染。该配置也适用于 `Vditor.preview` 的 `render.diagram.enable`。数学公式及 `customRenders` 继续生效。默认值为 `true`。
+
 #### options.plantuml
 
 |   | 说明 | 默认值 |

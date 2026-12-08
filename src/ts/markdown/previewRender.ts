@@ -41,6 +41,7 @@ const mergeOptions = (options?: IPreviewOptions) => {
             enable: false,
         },
         render: {
+            diagram: {enable: true},
             media: {
                 enable: true,
             }
@@ -141,16 +142,18 @@ export const previewRender = async (previewElement: HTMLDivElement, markdown: st
         cdn: mergedOptions.cdn,
         math: mergedOptions.math,
     });
-    mermaidRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
-    SMILESRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
-    markmapRender(previewElement, mergedOptions.cdn);
-    flowchartRender(previewElement, mergedOptions.cdn);
-    graphvizRender(previewElement, mergedOptions.cdn);
-    wavedromRender(previewElement, mergedOptions.cdn);
-    chartRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
-    mindmapRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
-    plantumlRender(previewElement, mergedOptions.cdn, mergedOptions.plantuml);
-    abcRender(previewElement, mergedOptions.cdn);
+    if (mergedOptions.render.diagram?.enable !== false) {
+        mermaidRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
+        SMILESRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
+        markmapRender(previewElement, mergedOptions.cdn);
+        flowchartRender(previewElement, mergedOptions.cdn);
+        graphvizRender(previewElement, mergedOptions.cdn);
+        wavedromRender(previewElement, mergedOptions.cdn);
+        chartRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
+        mindmapRender(previewElement, mergedOptions.cdn, mergedOptions.mode);
+        plantumlRender(previewElement, mergedOptions.cdn, mergedOptions.plantuml);
+        abcRender(previewElement, mergedOptions.cdn);
+    }
     if (mergedOptions.render.media.enable) {
         mediaRender(previewElement);
     }

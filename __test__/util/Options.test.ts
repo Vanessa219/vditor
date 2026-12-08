@@ -147,6 +147,7 @@ describe("Options", () => {
             maxWidth: 800,
             mode: "both",
             render: {
+                diagram: {enable: true},
                 media: {
                     enable: true,
                 },

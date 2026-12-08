@@ -61,6 +61,7 @@ export class Options {
             mode: "both",
             theme: Constants.THEME_OPTIONS,
             render: {
+                diagram: {enable: true},
                 media: {
                     enable: true,
                 }

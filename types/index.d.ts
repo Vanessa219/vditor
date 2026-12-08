@@ -589,6 +589,10 @@ interface IPreview {
 }
 
 interface IPreviewRender {
+    /** 是否自动渲染内置图表，默认为 true。关闭后仍可注册 customRenders。 */
+    diagram?: {
+        enable?: boolean;
+    };
     media?: {
         enable?: boolean;
     };

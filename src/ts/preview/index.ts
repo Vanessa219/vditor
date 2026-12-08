@@ -228,16 +228,18 @@ export class Preview {
         codeRender(vditor.preview.previewElement, vditor.options.preview.hljs);
         highlightRender(vditor.options.preview.hljs, vditor.preview.previewElement,
             vditor.options.cdn);
-        mermaidRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
-        markmapRender(vditor.preview.previewElement, vditor.options.cdn);
-        SMILESRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
-        flowchartRender(vditor.preview.previewElement, vditor.options.cdn);
-        graphvizRender(vditor.preview.previewElement, vditor.options.cdn);
-        wavedromRender(vditor.preview.previewElement, vditor.options.cdn);
-        chartRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
-        mindmapRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
-        plantumlRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.plantuml);
-        abcRender(vditor.preview.previewElement, vditor.options.cdn);
+        if (vditor.options.preview.render.diagram?.enable !== false) {
+            mermaidRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
+            markmapRender(vditor.preview.previewElement, vditor.options.cdn);
+            SMILESRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
+            flowchartRender(vditor.preview.previewElement, vditor.options.cdn);
+            graphvizRender(vditor.preview.previewElement, vditor.options.cdn);
+            wavedromRender(vditor.preview.previewElement, vditor.options.cdn);
+            chartRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
+            mindmapRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.theme);
+            plantumlRender(vditor.preview.previewElement, vditor.options.cdn, vditor.options.plantuml);
+            abcRender(vditor.preview.previewElement, vditor.options.cdn);
+        }
         if (vditor.options.preview.render.media.enable) {
             mediaRender(vditor.preview.previewElement);
         }

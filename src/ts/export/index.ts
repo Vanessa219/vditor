@@ -70,7 +70,7 @@ export const exportHTML = (vditor: IVditor) => {
         cdn: '${vditor.options.cdn}',
         math: ${JSON.stringify(vditor.options.preview.math)},
     });
-    Vditor.mermaidRender(previewElement, '${vditor.options.cdn}', '${vditor.options.theme}');
+    ${vditor.options.preview.render.diagram?.enable !== false ? `Vditor.mermaidRender(previewElement, '${vditor.options.cdn}', '${vditor.options.theme}');
     Vditor.SMILESRender(previewElement, '${vditor.options.cdn}', '${vditor.options.theme}');
     Vditor.markmapRender(previewElement, '${vditor.options.cdn}');
     Vditor.flowchartRender(previewElement, '${vditor.options.cdn}');
@@ -78,7 +78,7 @@ export const exportHTML = (vditor: IVditor) => {
     Vditor.wavedromRender(previewElement, '${vditor.options.cdn}');
     Vditor.chartRender(previewElement, '${vditor.options.cdn}', '${vditor.options.theme}');
     Vditor.mindmapRender(previewElement, '${vditor.options.cdn}', '${vditor.options.theme}');
-    Vditor.abcRender(previewElement, '${vditor.options.cdn}');
+    Vditor.abcRender(previewElement, '${vditor.options.cdn}');` : ""}
     ${vditor.options.preview.render.media.enable ? 'Vditor.mediaRender(previewElement);' : ""}
     Vditor.speechRender(previewElement);
 </script>

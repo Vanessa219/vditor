@@ -102,25 +102,26 @@ export const processCodeRender = (previewPanel: HTMLElement, vditor: IVditor) =>
     }
     const language = previewPanel.firstElementChild.className.split(/\s+/)
         .find(name => name.startsWith("language-"))?.slice(9) || "";
-    if (language === "abc") {
+    const diagram = vditor.options.preview.render?.diagram?.enable === false ? "" : language;
+    if (diagram === "abc") {
         abcRender(previewPanel, vditor.options.cdn);
-    } else if (language === "mermaid") {
+    } else if (diagram === "mermaid") {
         mermaidRender(previewPanel, vditor.options.cdn, vditor.options.theme);
-    } else if (language === "smiles") {
+    } else if (diagram === "smiles") {
         SMILESRender(previewPanel, vditor.options.cdn, vditor.options.theme);
-    } else if (language === "markmap") {
+    } else if (diagram === "markmap") {
         markmapRender(previewPanel, vditor.options.cdn);
-    } else if (language === "flowchart") {
+    } else if (diagram === "flowchart") {
         flowchartRender(previewPanel, vditor.options.cdn);
-    } else if (language === "echarts") {
+    } else if (diagram === "echarts") {
         chartRender(previewPanel, vditor.options.cdn, vditor.options.theme);
-    } else if (language === "mindmap") {
+    } else if (diagram === "mindmap") {
         mindmapRender(previewPanel, vditor.options.cdn, vditor.options.theme);
-    } else if (language === "plantuml") {
+    } else if (diagram === "plantuml") {
         plantumlRender(previewPanel, vditor.options.cdn, vditor.options.plantuml);
-    } else if (language === "graphviz") {
+    } else if (diagram === "graphviz") {
         graphvizRender(previewPanel, vditor.options.cdn);
-    } else if (language === "wavedrom") {
+    } else if (diagram === "wavedrom") {
         wavedromRender(previewPanel, vditor.options.cdn);
     } else if (language === "math") {
         mathRender(previewPanel, {cdn: vditor.options.cdn, math: vditor.options.preview.math});

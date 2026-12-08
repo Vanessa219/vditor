@@ -374,6 +374,8 @@ Default: ["desktop", "tablet", "mobile", "mp-wechat", "zhihu"]
 |--------|-----------|------|
 | enable | Whether to enable multimedia render | true |
 
+Set `options.preview.render.diagram.enable` to `false` to disable built-in diagram rendering. For `Vditor.preview`, set `render.diagram.enable`. Math and `customRenders` remain available. The default is `true`.
+
 #### options.plantuml
 
 |   | Explanation | Default |

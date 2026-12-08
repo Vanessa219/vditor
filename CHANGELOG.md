@@ -16,6 +16,7 @@
   * 添加 options.upload.linkToImgHandler，自定义外链图片转存
   * 添加 getOutline 方法，返回标题文本、级别和 ID
   * 支持将 AAC 音频链接和上传文件渲染为播放器
+  * 添加 options.preview.render.diagram.enable，可关闭内置图表渲染并继续使用自定义渲染器
   * Graphviz 渲染运行时升级为 Viz.js 3.31.0，需要浏览器支持 WebAssembly 和 Worker
   * 添加 options.plantuml.server 参数，可替换默认的 plantuml.com 服务地址
   * 添加 options.plantuml.renderer 参数，可接管渲染，无需 PlantUML 服务即可离线出图
