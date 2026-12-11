@@ -4,6 +4,7 @@ const os = require("node:os");
 const path = require("node:path");
 const webpack = require("webpack");
 const {launchBrowser} = require("./util/launchBrowser");
+const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 jest.setTimeout(90000);
 
@@ -89,13 +90,13 @@ describe("native input undo granularity", () => {
             for (const toolbar of [["undo", "redo"], []]) {
                 await createDelayedEditor(toolbar);
                 await page.keyboard.type("abc");
-                await page.keyboard.down("Control");
+                await page.keyboard.down(modifier);
                 await page.keyboard.press("z");
-                await page.keyboard.up("Control");
+                await page.keyboard.up(modifier);
                 expect(await page.evaluate(() => window.editor.getValue().trimEnd())).toBe("start");
-                await page.keyboard.down("Control");
+                await page.keyboard.down(modifier);
                 await page.keyboard.press("y");
-                await page.keyboard.up("Control");
+                await page.keyboard.up(modifier);
                 expect(await page.evaluate(() => window.editor.getValue().trimEnd())).toBe("startabc");
             }
         });

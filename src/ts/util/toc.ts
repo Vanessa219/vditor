@@ -1,4 +1,5 @@
 import {mathRender} from "../markdown/mathRender";
+import {getOutlineHeadings} from "../markdown/outlineRender";
 import {execAfterRender, insertAfterBlock, insertBeforeBlock} from "./fixBrowserBehavior";
 import {hasClosestByClassName} from "./hasClosest";
 import {getSelectPosition, setSelectionFocus} from "./selection";
@@ -8,11 +9,18 @@ export const renderToc = (vditor: IVditor) => {
         return;
     }
     const editorElement = vditor[vditor.currentMode].element;
+    const tocElements = editorElement.querySelectorAll('[data-type="toc-block"]');
+    if (vditor.outline.element.style.display !== "block" &&
+        vditor.preview.element.style.display !== "block" && tocElements.length === 0) {
+        // 隐藏大纲无需生成目录，但标题 ID 仍需随块位置更新。
+        getOutlineHeadings(editorElement, true);
+        return;
+    }
     let tocHTML = vditor.outline.render(vditor);
     if (tocHTML === "") {
         tocHTML = "[ToC]";
     }
-    editorElement.querySelectorAll('[data-type="toc-block"]').forEach((item: HTMLElement) => {
+    tocElements.forEach((item: HTMLElement) => {
         item.innerHTML = tocHTML;
         mathRender(item, {
             cdn: vditor.options.cdn,
