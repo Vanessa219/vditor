@@ -1,4 +1,5 @@
 const {launchBrowser, useLocalVditorAssets} = require("./util/launchBrowser");
+const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 describe.each([false, true])("selecting and copying documents with TOC on mobile=%s", mobile => {
     let browser;
@@ -52,9 +53,9 @@ describe.each([false, true])("selecting and copying documents with TOC on mobile
             return document.activeElement === surface && surface.contains(getSelection().anchorNode) &&
                 (anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : anchor).closest("h1") !== null;
         })).toBe(true);
-        await page.keyboard.down("Control");
+        await page.keyboard.down(modifier);
         await page.keyboard.press("a");
-        await page.keyboard.up("Control");
+        await page.keyboard.up(modifier);
         const selection = await page.evaluate(mode => {
             const editor = window.tocCopyEditor;
             const surface = editor.vditor[mode].element;
@@ -93,9 +94,9 @@ describe.each([false, true])("selecting and copying documents with TOC on mobile
             getSelection().removeAllRanges();
             getSelection().addRange(range);
         }, mode);
-        await page.keyboard.down("Control");
+        await page.keyboard.down(modifier);
         await page.keyboard.press("a");
-        await page.keyboard.up("Control");
+        await page.keyboard.up(modifier);
         const selection = await page.evaluate(mode => {
             const editor = window.selectionEditor;
             const surface = editor.vditor[mode].element;
