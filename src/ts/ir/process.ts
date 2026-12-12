@@ -212,7 +212,9 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
                 } else if (commandName === "table") {
                     html = `${prefix}${range.toString()}<wbr>${suffix}`;
                 } else {
-                    html = `${prefix}<wbr>${range.toString()}<wbr>${suffix}`;
+                    // 选区位于单词内部时，紧贴星号的光标标记会让 Lute 把加粗语法解析成普通文本。
+                    html = commandName === "bold" ? `<wbr>${prefix}${range.toString()}${suffix}<wbr>` :
+                        `${prefix}<wbr>${range.toString()}<wbr>${suffix}`;
                     keepSelection = true;
                 }
                 range.deleteContents();
@@ -227,7 +229,14 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
             input(vditor, range);
             if (keepSelection) {
                 const endWbrElement = vditor.ir.element.querySelector("wbr");
-                range.setEndBefore(endWbrElement);
+                const previous = endWbrElement.previousSibling;
+                const strong = commandName === "bold" && previous instanceof HTMLElement ?
+                    previous.querySelector(":scope > strong") : null;
+                if (strong) {
+                    range.selectNodeContents(strong);
+                } else {
+                    range.setEndBefore(endWbrElement);
+                }
                 endWbrElement.remove();
                 setSelectionFocus(range);
             }
