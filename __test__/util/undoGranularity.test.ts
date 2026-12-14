@@ -10,6 +10,9 @@ jest.mock("../../src/ts/toolbar/setToolbar", () => ({
 jest.mock("../../src/ts/util/editorCommonEvent", () => ({scrollCenter: jest.fn()}));
 jest.mock("../../src/ts/util/highlightToolbar", () => ({highlightToolbar: jest.fn()}));
 jest.mock("../../src/ts/util/toc", () => ({renderToc: jest.fn()}));
+jest.mock("../../src/ts/util/processCode", () => ({
+    highlightEditableCode: jest.fn(), processCodeRender: jest.fn(),
+}));
 jest.mock("diff-match-patch", () => {
     const implementation = jest.requireActual("diff-match-patch");
     implementation.__esModule = true;
@@ -64,8 +67,104 @@ describe.each(["wysiwyg", "ir", "sv"] as const)("undo granularity in %s", (mode)
     afterEach(() => {
         jest.clearAllTimers();
         jest.useRealTimers();
+        jest.restoreAllMocks();
         document.body.replaceChildren();
     });
+
+    if (mode !== "sv") {
+        it("records prose without cloning and restores text and caret on undo and redo", () => {
+            setValue("before\n\nsecond");
+            vditor.undo.clearStack(vditor);
+            const clone = jest.spyOn(element, "cloneNode");
+            const place = (offset: number) => {
+                const range = document.createRange();
+                range.setStart(element.firstElementChild.firstChild, offset);
+                range.collapse(true);
+                getSelection().removeAllRanges();
+                getSelection().addRange(range);
+            };
+            const caretPrefix = () => {
+                const prefix = document.createRange();
+                prefix.selectNodeContents(element.firstElementChild);
+                prefix.setEnd(getSelection().anchorNode, getSelection().anchorOffset);
+                return prefix.toString();
+            };
+            place(2);
+            vditor.undo.addToUndoStack(vditor);
+            element.firstElementChild.textContent = "beXfore";
+            place(3);
+            vditor.undo.addToUndoStack(vditor);
+            expect(clone).not.toHaveBeenCalled();
+            expect(element.querySelector(".vditor-wbr, wbr")).toBeNull();
+            expect(caretPrefix()).toBe("beX");
+            vditor.undo.undo(vditor);
+            expect(value()).toBe("before\n\nsecond");
+            expect(caretPrefix()).toBe("be");
+            vditor.undo.redo(vditor);
+            expect(value()).toBe("beXfore\n\nsecond");
+            expect(caretPrefix()).toBe("beX");
+        });
+
+        it("normalizes highlighted code in snapshots without changing the live code", () => {
+            setValue("```js\nconst value = 1;\n```\n\noutside");
+            vditor.undo.clearStack(vditor);
+            const markdown = value();
+            const code = element.querySelector("pre > code");
+            code.setAttribute("data-code-highlight", "true");
+            code.classList.add("hljs");
+            code.innerHTML = '<span class="hljs-keyword">const</span> value = 1;\n';
+            const html = element.innerHTML;
+            const clone = jest.spyOn(element, "cloneNode");
+            vditor.undo.addToUndoStack(vditor);
+            expect(clone).toHaveBeenCalledWith(true);
+            expect(element.innerHTML).toBe(html);
+            edit("changed");
+            vditor.undo.undo(vditor);
+            expect(value()).toBe(markdown);
+            const restored = element.querySelector("pre > code");
+            expect(restored.textContent).toBe("const value = 1;\n");
+            expect(restored.hasAttribute("data-code-highlight")).toBe(false);
+            expect(restored.classList.contains("hljs")).toBe(false);
+            expect(restored.querySelector(".hljs-keyword")).toBeNull();
+            vditor.undo.redo(vditor);
+            expect(value()).toBe("changed");
+        });
+
+        it.each(["math", "plantuml"])("normalizes rendered %s previews without changing the live preview", language => {
+            setValue(language === "math" ? "$$\nx + y\n$$\n\noutside" :
+                "```plantuml\nAlice -> Bob: hello\n```\n\noutside");
+            vditor.undo.clearStack(vditor);
+            const preview = element.querySelector(`.vditor-${mode}__preview`);
+            const rendered = preview.firstElementChild;
+            const source = rendered.textContent;
+            rendered.setAttribute("data-math", source);
+            rendered.setAttribute("_echarts_instance_", "renderer");
+            rendered.setAttribute("data-processed", "true");
+            rendered.innerHTML = "<span>rendered content</span>";
+            preview.setAttribute("data-render", "1");
+            const markdown = value();
+            const html = element.innerHTML;
+            const clone = jest.spyOn(element, "cloneNode");
+            vditor.undo.addToUndoStack(vditor);
+            expect(clone).toHaveBeenCalledWith(true);
+            expect(element.innerHTML).toBe(html);
+            edit("changed");
+            vditor.undo.undo(vditor);
+            expect(value()).toBe(markdown);
+            const restored = element.querySelector(`.vditor-${mode}__preview`);
+            expect(restored.getAttribute("data-render")).toBe("2");
+            expect(restored.firstElementChild.textContent).toBe(source);
+            expect(restored.firstElementChild.childElementCount).toBe(0);
+            if (language === "math") {
+                expect(restored.firstElementChild.hasAttribute("data-math")).toBe(false);
+            } else {
+                expect(restored.firstElementChild.hasAttribute("_echarts_instance_")).toBe(false);
+                expect(restored.firstElementChild.hasAttribute("data-processed")).toBe(false);
+            }
+            vditor.undo.redo(vditor);
+            expect(value()).toBe("changed");
+        });
+    }
 
     it("records rapid edits synchronously and supports immediate undo and redo", () => {
         edit("starta");

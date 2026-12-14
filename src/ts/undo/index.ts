@@ -281,28 +281,33 @@ class Undo {
                 range.insertNode(wbrElement);
             }
         }
-        // 移除数学公式、echart 渲染 https://github.com/Vanessa219/vditor/issues/1738
-        const cloneElement = vditor[vditor.currentMode].element.cloneNode(true) as HTMLElement;
-        normalizeCodeDOM(cloneElement);
-        cloneElement.querySelectorAll(`.vditor-${vditor.currentMode}__preview[data-render='1']`)
-            .forEach((item: HTMLElement) => {
-                if (!item.firstElementChild) {
-                    return;
-                }
-                if (item.firstElementChild.classList.contains("language-echarts") ||
-                    item.firstElementChild.classList.contains("language-plantuml") ||
-                    item.firstElementChild.classList.contains("language-mindmap")) {
-                    item.firstElementChild.removeAttribute("_echarts_instance_");
-                    item.firstElementChild.removeAttribute("data-processed");
-                    item.firstElementChild.innerHTML = item.previousElementSibling.firstElementChild.innerHTML;
-                    item.setAttribute("data-render", "2");
-                } else if (item.firstElementChild.classList.contains("language-math")) {
-                    item.setAttribute("data-render", "2");
-                    item.firstElementChild.textContent = item.firstElementChild.getAttribute("data-math");
-                    item.firstElementChild.removeAttribute("data-math");
-                }
-            });
-        const text = cloneElement.innerHTML;
+        let snapshotElement: HTMLElement = vditor[vditor.currentMode].element;
+        const previewSelector = `.vditor-${vditor.currentMode}__preview[data-render='1']`;
+        // 仅需要清理渲染内容时复制 DOM，普通文档可直接序列化。
+        if (snapshotElement.querySelector(`code[data-code-highlight], ${previewSelector}`)) {
+            snapshotElement = snapshotElement.cloneNode(true) as HTMLElement;
+            normalizeCodeDOM(snapshotElement);
+            // 移除数学公式、echart 渲染 https://github.com/Vanessa219/vditor/issues/1738
+            snapshotElement.querySelectorAll(previewSelector)
+                .forEach((item: HTMLElement) => {
+                    if (!item.firstElementChild) {
+                        return;
+                    }
+                    if (item.firstElementChild.classList.contains("language-echarts") ||
+                        item.firstElementChild.classList.contains("language-plantuml") ||
+                        item.firstElementChild.classList.contains("language-mindmap")) {
+                        item.firstElementChild.removeAttribute("_echarts_instance_");
+                        item.firstElementChild.removeAttribute("data-processed");
+                        item.firstElementChild.innerHTML = item.previousElementSibling.firstElementChild.innerHTML;
+                        item.setAttribute("data-render", "2");
+                    } else if (item.firstElementChild.classList.contains("language-math")) {
+                        item.setAttribute("data-render", "2");
+                        item.firstElementChild.textContent = item.firstElementChild.getAttribute("data-math");
+                        item.firstElementChild.removeAttribute("data-math");
+                    }
+                });
+        }
+        const text = snapshotElement.innerHTML;
         vditor[vditor.currentMode].element.querySelectorAll(".vditor-wbr").forEach((item) => {
             item.remove();
             // 使用 item.outerHTML = "" 会产生 https://github.com/Vanessa219/vditor/pull/686;
