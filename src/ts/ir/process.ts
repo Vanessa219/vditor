@@ -204,17 +204,20 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
             || commandName === "inline-code" || commandName === "code" || commandName === "table") {
             let html;
             let keepSelection = false;
-            if (range.toString() === "") {
+            const selected = range.toString();
+            // 选区首尾有空白时星号可能仍是普通文本，选区标记要留在星号内侧。
+            const wrapBold = commandName === "bold" && selected.trim() === selected;
+            if (selected === "") {
                 html = `${prefix}<wbr>${suffix}`;
             } else {
                 if (commandName === "code") {
-                    html = `${prefix}\n${range.toString()}<wbr>${suffix}`;
+                    html = `${prefix}\n${selected}<wbr>${suffix}`;
                 } else if (commandName === "table") {
-                    html = `${prefix}${range.toString()}<wbr>${suffix}`;
+                    html = `${prefix}${selected}<wbr>${suffix}`;
                 } else {
                     // 选区位于单词内部时，紧贴星号的光标标记会让 Lute 把加粗语法解析成普通文本。
-                    html = commandName === "bold" ? `<wbr>${prefix}${range.toString()}${suffix}<wbr>` :
-                        `${prefix}<wbr>${range.toString()}<wbr>${suffix}`;
+                    html = wrapBold ? `<wbr>${prefix}${selected}${suffix}<wbr>` :
+                        `${prefix}<wbr>${selected}<wbr>${suffix}`;
                     keepSelection = true;
                 }
                 range.deleteContents();
@@ -230,7 +233,7 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
             if (keepSelection) {
                 const endWbrElement = vditor.ir.element.querySelector("wbr");
                 const previous = endWbrElement.previousSibling;
-                const strong = commandName === "bold" && previous instanceof HTMLElement ?
+                const strong = wrapBold && previous instanceof HTMLElement ?
                     previous.querySelector(":scope > strong") : null;
                 if (strong) {
                     range.selectNodeContents(strong);

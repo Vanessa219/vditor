@@ -109,6 +109,18 @@ describe("IR inline style toolbar", () => {
         expect(result).toEqual({selected: "456", bold: "456", value: "123**456**789\n\n下一段\n"});
     });
 
+    it("keeps the bold delimiters out of a selection ending in whitespace", async () => {
+        const selected = await page.evaluate(() => {
+            window.vditor.setValue("abc def ghi");
+            const text = window.vditor.vditor.ir.element.querySelector("p").firstChild;
+            const selection = getSelection();
+            selection.setBaseAndExtent(text, 4, text, 8);
+            document.querySelector('[data-type="bold"]').click();
+            return selection.toString();
+        });
+        expect(selected).toBe("def ");
+    });
+
     afterAll(async () => {
         if (browser) {
             await browser.close();
