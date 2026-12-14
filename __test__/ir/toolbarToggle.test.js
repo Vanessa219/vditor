@@ -90,6 +90,37 @@ describe("IR inline style toolbar", () => {
         });
     });
 
+    it("keeps the middle of a number selected and bold after using the toolbar", async () => {
+        const result = await page.evaluate(() => {
+            window.vditor.setValue("123456789\n\n下一段");
+            const editor = window.vditor.vditor.ir.element;
+            const text = editor.querySelector("p").firstChild;
+            const selection = getSelection();
+            selection.setBaseAndExtent(text, 3, text, 6);
+            document.querySelector('[data-type="bold"]').click();
+            const selected = selection.toString();
+            selection.collapse(editor.querySelectorAll("p")[1], 0);
+            return {
+                selected,
+                bold: editor.querySelector("strong")?.textContent,
+                value: window.vditor.getValue(),
+            };
+        });
+        expect(result).toEqual({selected: "456", bold: "456", value: "123**456**789\n\n下一段\n"});
+    });
+
+    it("keeps the bold delimiters out of a selection ending in whitespace", async () => {
+        const selected = await page.evaluate(() => {
+            window.vditor.setValue("abc def ghi");
+            const text = window.vditor.vditor.ir.element.querySelector("p").firstChild;
+            const selection = getSelection();
+            selection.setBaseAndExtent(text, 4, text, 8);
+            document.querySelector('[data-type="bold"]').click();
+            return selection.toString();
+        });
+        expect(selected).toBe("def ");
+    });
+
     afterAll(async () => {
         if (browser) {
             await browser.close();
