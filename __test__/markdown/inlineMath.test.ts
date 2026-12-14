@@ -17,6 +17,15 @@ it("keeps inline math enabled by default", () => {
     expect(createLute().Md2HTML("$x$")).toContain("language-math");
 });
 
+it("normalizes the space before a math block on the first round trip", () => {
+    const lute = createLute();
+    const expected = "text:\n\n$$\na=b\n$$\n";
+    for (const markdown of ["text: $$a=b$$", expected]) {
+        expect(lute.VditorIRDOM2Md(lute.Md2VditorIRDOM(markdown))).toBe(expected);
+        expect(lute.VditorDOM2Md(lute.Md2VditorDOM(markdown))).toBe(expected);
+    }
+});
+
 it("preserves dollar amounts when inline math is disabled", () => {
     const lute = createLute(false);
     ["US$ 1,200 and US$ 800", "Price $ 100 to $ 500", "Cost 100$ and 500$", "$x$"].forEach((md) => {
