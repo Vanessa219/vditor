@@ -73,32 +73,29 @@ export const highlightRender = (hljsOption?: IHljs, element: HTMLElement | Docum
                 }
 
                 block.classList.add("vditor-linenumber");
-                let linenNumberTemp: HTMLDivElement = block.querySelector(".vditor-linenumber__temp");
-                if (!linenNumberTemp) {
-                    linenNumberTemp = document.createElement("div");
-                    linenNumberTemp.className = "vditor-linenumber__temp";
-                    block.insertAdjacentElement("beforeend", linenNumberTemp);
-                }
                 const whiteSpace = getComputedStyle(block).whiteSpace;
-                let isSoftWrap = false;
-                if (whiteSpace === "pre-wrap" || whiteSpace === "pre-line") {
-                    isSoftWrap = true;
-                }
                 let lineNumberHTML = "";
                 const lineList = block.textContent.split(/\r\n|\r|\n/g);
                 if (lineList.length > 1 && lineList[lineList.length - 1] === "") {
                     lineList.pop();
                 }
-                lineList.map((line) => {
-                    let lineHeight = "";
-                    if (isSoftWrap) {
-                        linenNumberTemp.textContent = line || "\n";
-                        lineHeight = ` style="height:${linenNumberTemp.getBoundingClientRect().height}px"`;
-                    }
-                    lineNumberHTML += `<span${lineHeight}></span>`;
-                });
+                if (whiteSpace === "pre-wrap" || whiteSpace === "pre-line") {
+                    const lineNumberTemp = document.createElement("div");
+                    lineNumberTemp.className = "vditor-linenumber__temp";
+                    lineList.forEach(line => {
+                        const lineElement = document.createElement("div");
+                        lineElement.textContent = line || "\n";
+                        lineNumberTemp.appendChild(lineElement);
+                    });
+                    // 批量写入后再读取高度，避免每行都触发同步布局。
+                    block.appendChild(lineNumberTemp);
+                    lineNumberHTML = Array.from(lineNumberTemp.children, lineElement =>
+                        `<span style="height:${lineElement.getBoundingClientRect().height}px"></span>`).join("");
+                    lineNumberTemp.remove();
+                } else {
+                    lineNumberHTML = "<span></span>".repeat(lineList.length);
+                }
 
-                linenNumberTemp.remove();
                 lineNumberHTML = `<span class="vditor-linenumber__rows">${lineNumberHTML}</span>`;
                 block.insertAdjacentHTML("beforeend", lineNumberHTML);
             })
