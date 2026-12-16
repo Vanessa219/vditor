@@ -145,7 +145,21 @@ class IR {
             if (this.composingLock || event.data === "‘" || event.data === "“" || event.data === "《") {
                 return;
             }
-            input(vditor, getSelection().getRangeAt(0).cloneRange(), false, event);
+            const range = getSelection().getRangeAt(0).cloneRange();
+            const node = range.startContainer;
+            // 空编辑器的首个空格直接落在根节点下，先建立段落，让行首空格处理保留缩进。
+            if (event.inputType === "insertText" && range.collapsed && node.nodeType === Node.TEXT_NODE &&
+                node.parentNode === this.element && this.element.childNodes.length === 1 && /^ +$/.test(node.textContent)) {
+                const offset = range.startOffset;
+                const paragraph = document.createElement("p");
+                paragraph.setAttribute("data-block", "0");
+                paragraph.appendChild(node);
+                this.element.appendChild(paragraph);
+                range.setStart(node, offset);
+                range.collapse(true);
+                setSelectionFocus(range);
+            }
+            input(vditor, range, false, event);
         });
 
         this.element.addEventListener("click", (event: MouseEvent & { target: HTMLInputElement }) => {

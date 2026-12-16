@@ -6,6 +6,18 @@ describe("paragraph indentation", () => {
     beforeAll(async () => { ({browser, page} = await openEditorPage()); });
     afterAll(async () => { await browser?.close(); });
 
+    it("ir: keeps the first space in an empty editor and accepts four-space code indentation", async () => {
+        await newEditor(page, {mode: "ir", value: ""});
+        await page.evaluate(() => window.testEditor.focus());
+        const text = () => page.evaluate(() => window.testEditor.vditor.ir.element.textContent);
+        await page.keyboard.press("Space");
+        expect(await text()).toBe(" ");
+        await page.keyboard.press("Backspace");
+        expect(await text()).toBe("");
+        await page.keyboard.type("    code");
+        expect(await page.evaluate(() => window.testEditor.getValue())).toBe("```\ncode\n```\n");
+    });
+
     for (const mode of ["wysiwyg", "ir", "sv"]) {
         it.each([false, true])(`${mode}: honors paragraphBeginningSpace=%s without changing Markdown`, async enabled => {
             const value = "中文段落\n\nEnglish paragraph\n\n# Heading\n\n- item\n";
