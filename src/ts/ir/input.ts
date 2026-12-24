@@ -9,6 +9,7 @@ import {hasClosestByTag} from "../util/hasClosestByHeadings";
 import {log} from "../util/log";
 import {processCodeRender} from "../util/processCode";
 import {getSelectPosition, setRangeByWbr} from "../util/selection";
+import {spinWithDefinitions} from "../util/spinWithDefinitions";
 import {renderToc} from "../util/toc";
 import {processAfterRender} from "./process";
 import {getMarkdown} from "../markdown/getMarkdown";
@@ -154,29 +155,12 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
             html = blockElement.previousElementSibling.outerHTML + html;
             blockElement.previousElementSibling.remove();
         }
-        if (!blockElement.innerText.startsWith("```")) {
-            // 添加链接引用
-            vditor.ir.element.querySelectorAll("[data-type='link-ref-defs-block']").forEach((item) => {
-                if (item && !(blockElement as HTMLElement).isEqualNode(item)) {
-                    html += item.outerHTML;
-                    item.remove();
-                }
-            });
-
-            // 添加脚注
-            vditor.ir.element.querySelectorAll("[data-type='footnotes-block']").forEach((item) => {
-                if (item && !(blockElement as HTMLElement).isEqualNode(item)) {
-                    html += item.outerHTML;
-                    item.remove();
-                }
-            });
-        }
     } else {
         html = blockElement.innerHTML;
     }
 
     log("SpinVditorIRDOM", html, "argument", vditor.options.debugger);
-    html = vditor.lute.SpinVditorIRDOM(html);
+    html = spinWithDefinitions(vditor.ir.element, blockElement, html, (value) => vditor.lute.SpinVditorIRDOM(value));
     log("SpinVditorIRDOM", html, "result", vditor.options.debugger);
 
     if (isIRElement) {
@@ -198,36 +182,6 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
                 }
             }
         }
-    }
-
-    //  linkref 合并及添加
-    let firstLinkRefDefElement: HTMLElement;
-    const allLinkRefDefsElement = vditor.ir.element.querySelectorAll("[data-type='link-ref-defs-block']");
-    allLinkRefDefsElement.forEach((item: HTMLElement, index) => {
-        if (index === 0) {
-            firstLinkRefDefElement = item;
-        } else {
-            firstLinkRefDefElement.insertAdjacentHTML("beforeend", item.innerHTML);
-            item.remove();
-        }
-    });
-    if (allLinkRefDefsElement.length > 0) {
-        vditor.ir.element.insertAdjacentElement("beforeend", allLinkRefDefsElement[0]);
-    }
-
-    // 脚注合并后添加的末尾
-    let firstFootnoteElement: HTMLElement;
-    const allFootnoteElement = vditor.ir.element.querySelectorAll("[data-type='footnotes-block']");
-    allFootnoteElement.forEach((item: HTMLElement, index) => {
-        if (index === 0) {
-            firstFootnoteElement = item;
-        } else {
-            firstFootnoteElement.insertAdjacentHTML("beforeend", item.innerHTML);
-            item.remove();
-        }
-    });
-    if (allFootnoteElement.length > 0) {
-        vditor.ir.element.insertAdjacentElement("beforeend", allFootnoteElement[0]);
     }
 
     setRangeByWbr(vditor.ir.element, range);

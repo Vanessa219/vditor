@@ -6,6 +6,7 @@ import {hasClosestByTag} from "../util/hasClosestByHeadings";
 import {log} from "../util/log";
 import {processCodeRender} from "../util/processCode";
 import {setRangeByWbr} from "../util/selection";
+import {spinWithDefinitions} from "../util/spinWithDefinitions";
 import {renderToc} from "../util/toc";
 import {afterRenderEvent} from "./afterRenderEvent";
 import {previoueIsEmptyA} from "./inlineTag";
@@ -112,24 +113,6 @@ export const input = (vditor: IVditor, range: Range, event?: InputEvent) => {
                 // firefox 列表回车不会产生新的 list item https://github.com/Vanessa219/vditor/issues/194
                 html = html.replace("<div><wbr><br></div>", "<li><p><wbr><br></p></li>");
             }
-
-            if (!blockElement.innerText.startsWith("```")) {
-                // 添加链接引用
-                vditor.wysiwyg.element.querySelectorAll("[data-type='link-ref-defs-block']").forEach((item) => {
-                    if (item && !(blockElement as HTMLElement).isEqualNode(item)) {
-                        html += item.outerHTML;
-                        item.remove();
-                    }
-                });
-
-                // 添加脚注
-                vditor.wysiwyg.element.querySelectorAll("[data-type='footnotes-block']").forEach((item) => {
-                    if (item && !(blockElement as HTMLElement).isEqualNode(item)) {
-                        html += item.outerHTML;
-                        item.remove();
-                    }
-                });
-            }
         } else {
             html = blockElement.innerHTML;
         }
@@ -144,7 +127,7 @@ export const input = (vditor: IVditor, range: Range, event?: InputEvent) => {
         }
 
         log("SpinVditorDOM", html, "argument", vditor.options.debugger);
-        html = vditor.lute.SpinVditorDOM(html);
+        html = spinWithDefinitions(vditor.wysiwyg.element, blockElement, html, (value) => vditor.lute.SpinVditorDOM(value));
         log("SpinVditorDOM", html, "result", vditor.options.debugger);
 
         if (isWYSIWYGElement) {
@@ -163,35 +146,6 @@ export const input = (vditor: IVditor, range: Range, event?: InputEvent) => {
                     }
                 }
             }
-        }
-
-        let firstLinkRefDefElement: Element;
-        const allLinkRefDefsElement = vditor.wysiwyg.element.querySelectorAll("[data-type='link-ref-defs-block']");
-        allLinkRefDefsElement.forEach((item, index) => {
-            if (index === 0) {
-                firstLinkRefDefElement = item;
-            } else {
-                firstLinkRefDefElement.insertAdjacentHTML("beforeend", item.innerHTML);
-                item.remove();
-            }
-        });
-        if (allLinkRefDefsElement.length > 0) {
-            vditor.wysiwyg.element.insertAdjacentElement("beforeend", allLinkRefDefsElement[0]);
-        }
-
-        // 脚注合并后添加的末尾
-        let firstFootnoteElement: Element;
-        const allFootnoteElement = vditor.wysiwyg.element.querySelectorAll("[data-type='footnotes-block']");
-        allFootnoteElement.forEach((item, index) => {
-            if (index === 0) {
-                firstFootnoteElement = item;
-            } else {
-                firstFootnoteElement.insertAdjacentHTML("beforeend", item.innerHTML);
-                item.remove();
-            }
-        });
-        if (allFootnoteElement.length > 0) {
-            vditor.wysiwyg.element.insertAdjacentElement("beforeend", allFootnoteElement[0]);
         }
 
         // 设置光标
