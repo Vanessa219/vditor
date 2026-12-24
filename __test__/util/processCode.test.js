@@ -68,4 +68,22 @@ describe("clipboard code and Markdown conversion", () => {
         expect(result.richPre).toBe(false);
         expect(result.cocoa).toBe(false);
     });
+
+    it("chooses markers that do not occur in the code", async () => {
+        const result = await page.evaluate(() => {
+            const paste = (code, mode) => window.clipboardCode.processPasteCode(
+                '<div style="font-family:monospace">code</div>', code, mode);
+            return {
+                sv: ["let a = 1;", "a = `b`;", "`b`", "a ``b`` c", "a `b` ``c`` d", "a\n````\nb"].map(code => paste(code, "sv")),
+                wysiwyg: ["a = `b`;", "`b`", "a\n```\nb"].map(code => paste(code, "wysiwyg")),
+                html: paste("<b>&lt;</b>", "ir"),
+            };
+        });
+        expect(result.sv).toEqual(["`let a = 1;`", "``a = `b`;``", "`` `b` ``", "`a ``b`` c`",
+            "\n```\na `b` ``c`` d\n```", "\n`````\na\n````\nb\n`````"]);
+        expect(result.wysiwyg[0]).toBe('<code data-marker="``">a = `b`;</code><wbr>');
+        expect(result.wysiwyg[1]).toBe('<code data-marker="``"> `b` </code><wbr>');
+        expect(result.wysiwyg[2]).toContain('data-marker="````"><pre><code>a\n```\nb<wbr></code></pre>');
+        expect(result.html).toBe("`&lt;b>&amp;lt;&lt;/b>`");
+    });
 });

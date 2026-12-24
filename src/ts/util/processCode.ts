@@ -65,17 +65,28 @@ export const processPasteCode = (html: string, text: string, type = "sv") => {
 
     if (isCode) {
         const code = text || html;
-        if (/\n/.test(code) || pres.length === 1) {
-            if (type === "wysiwyg") {
-                return `<div class="vditor-wysiwyg__block" data-block="0" data-type="code-block"><pre><code>${
-                    code.replace(/&/g, "&amp;").replace(/</g, "&lt;")}<wbr></code></pre></div>`;
+        const codeHTML = code.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        // 标记不能与代码中连续的反引号等长，否则行级代码会提前结束。
+        // Lute 只保留一个或两个反引号的标记，且仅为后者补充首尾反引号所需的空格，没有可用的标记时使用代码块。
+        const space = /^`|`$/.test(code) ? " " : "";
+        const backticks = code.split(/[^`]+/);
+        const marker = (space ? ["``"] : ["`", "``"]).find(item => !backticks.includes(item));
+        if (/\n/.test(code) || pres.length === 1 || !marker) {
+            // 围栏需要长于代码中的反引号，否则代码块会提前结束。
+            let fence = "```";
+            while (code.includes(fence)) {
+                fence += "`";
             }
-            return "\n```\n" + code.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "\n```";
+            if (type === "wysiwyg") {
+                return `<div class="vditor-wysiwyg__block" data-block="0" data-type="code-block" data-marker="${
+                    fence}"><pre><code>${codeHTML}<wbr></code></pre></div>`;
+            }
+            return `\n${fence}\n${codeHTML}\n${fence}`;
         } else {
             if (type === "wysiwyg") {
-                return `<code>${code.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</code><wbr>`;
+                return `<code data-marker="${marker}">${space}${codeHTML}${space}</code><wbr>`;
             }
-            return `\`${code}\``;
+            return `${marker}${space}${codeHTML}${space}${marker}`;
         }
     }
     return false;

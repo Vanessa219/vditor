@@ -12,6 +12,37 @@ describe("Markdown clipboard paste", () => {
     });
     afterAll(async () => { await browser?.close(); });
 
+    const pasteInto = (mode, fixture) => page.evaluate(async ({mode, fixture}) => {
+        window.pasteEditor?.destroy();
+        document.querySelector("#paste-editor")?.remove();
+        const element = document.createElement("div");
+        element.id = "paste-editor";
+        document.body.appendChild(element);
+        const editor = await new Promise(resolve => {
+            const instance = new window.vditorTest.constructor(element, {
+                mode, cache: {enable: false}, i18n: window.VditorI18n, icon: "",
+                _lutePath: "/js/lute/lute.min.js", value: "", after: () => resolve(instance),
+            });
+        });
+        window.pasteEditor = editor;
+        const editable = editor.vditor[mode].element;
+        editable.focus();
+        if (mode !== "sv") {
+            const range = document.createRange();
+            range.selectNodeContents(editable.firstElementChild || editable);
+            range.collapse(true);
+            getSelection().removeAllRanges();
+            getSelection().addRange(range);
+        }
+        const data = new DataTransfer();
+        data.setData("text/plain", fixture.text);
+        data.setData("text/html", fixture.html);
+        if (fixture.metadata) data.setData("vscode-editor-data", fixture.metadata);
+        editable.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
+        await new Promise(resolve => setTimeout(resolve, 250));
+        return editor.getValue();
+    }, {mode, fixture});
+
     for (const mode of ["sv", "ir", "wysiwyg"]) {
         it(`pastes formulas and Markdown with HTML without an outer code block in ${mode}`, async () => {
             for (const fixture of [
@@ -20,36 +51,7 @@ describe("Markdown clipboard paste", () => {
                 {text: "```python\nprint(1)\n```\n\n<div>\n<table><tr><td>value</td></tr></table>\n</div>",
                     metadata: '{"mode":"markdown"}', html: '<div style="font-family:monospace">clipboard</div>'},
             ]) {
-                const value = await page.evaluate(async ({mode, fixture}) => {
-                    window.pasteEditor?.destroy();
-                    document.querySelector("#paste-editor")?.remove();
-                    const element = document.createElement("div");
-                    element.id = "paste-editor";
-                    document.body.appendChild(element);
-                    const editor = await new Promise(resolve => {
-                        const instance = new window.vditorTest.constructor(element, {
-                            mode, cache: {enable: false}, i18n: window.VditorI18n, icon: "",
-                            _lutePath: "/js/lute/lute.min.js", value: "", after: () => resolve(instance),
-                        });
-                    });
-                    window.pasteEditor = editor;
-                    const editable = editor.vditor[mode].element;
-                    editable.focus();
-                    if (mode !== "sv") {
-                        const range = document.createRange();
-                        range.selectNodeContents(editable.firstElementChild || editable);
-                        range.collapse(true);
-                        getSelection().removeAllRanges();
-                        getSelection().addRange(range);
-                    }
-                    const data = new DataTransfer();
-                    data.setData("text/plain", fixture.text);
-                    data.setData("text/html", fixture.html);
-                    if (fixture.metadata) data.setData("vscode-editor-data", fixture.metadata);
-                    editable.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
-                    await new Promise(resolve => setTimeout(resolve, 250));
-                    return editor.getValue();
-                }, {mode, fixture});
+                const value = await pasteInto(mode, fixture);
                 if (fixture.metadata) {
                     expect(value).toContain("```python\nprint(1)\n```");
                     expect(value).toContain("value");
@@ -58,6 +60,25 @@ describe("Markdown clipboard paste", () => {
                     expect(value.trim()).toBe(fixture.text);
                     expect(value).not.toContain("```");
                 }
+            }
+        });
+
+        it(`keeps the backticks and tags of code copied from an editor in ${mode}`, async () => {
+            for (const code of [
+                "const name = `${first} ${last}`;",
+                "SELECT `id` FROM `users`",
+                "`quoted`",
+                "a `b` ``c``",
+                "<b>text</b> &lt; `code`;",
+                "text = \"\"\"\n```\ncode\n```\n\"\"\"\nend = 1",
+            ]) {
+                const value = await pasteInto(mode, {text: code, html: '<div style="font-family:monospace">code</div>'});
+                const blocks = await page.evaluate(value => {
+                    const element = document.createElement("div");
+                    element.innerHTML = window.vditorTest.vditor.lute.Md2HTML(value);
+                    return Array.from(element.querySelectorAll("code")).map(item => item.textContent.trim());
+                }, value);
+                expect(blocks).toEqual([code]);
             }
         });
     }
