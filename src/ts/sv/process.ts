@@ -1,5 +1,6 @@
 import {getMarkdown} from "../markdown/getMarkdown";
 import {accessLocalStorage} from "../util/compatibility";
+import {splitEdgeSpace} from "../util/splitEdgeSpace";
 
 export const replaceSelection = (vditor: IVditor, text: string, selectionMode: SelectionMode = "end") => {
     const element = vditor.sv.element;
@@ -94,6 +95,18 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
     } else if (commandName === "table") {
         text = `${start === 0 ? "" : "\n\n"}${prefix}${suffix}`;
         element.setRangeText(text, start, end, "end");
+    } else if (selectedText !== "" &&
+        (commandName === "bold" || commandName === "italic" || commandName === "strike")) {
+        const {leading, content, trailing} = splitEdgeSpace(selectedText);
+        if (content === "") {
+            // 仅选中空白时没有可格式化的内容
+            element.focus();
+            return;
+        }
+        text = `${leading}${prefix}${content}${suffix}${trailing}`;
+        element.setRangeText(text, start, end, "end");
+        selectionStart += leading.length;
+        element.setSelectionRange(selectionStart, selectionStart + content.length);
     } else {
         text = `${prefix}${selectedText}${suffix}`;
         element.setRangeText(text, start, end, "end");

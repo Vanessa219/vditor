@@ -118,7 +118,7 @@ describe("IR inline style toolbar", () => {
             document.querySelector('[data-type="bold"]').click();
             return selection.toString();
         });
-        expect(selected).toBe("def ");
+        expect(selected).toBe("def");
     });
 
     afterAll(async () => {

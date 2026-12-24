@@ -6,6 +6,7 @@ import {accessLocalStorage} from "../util/compatibility";
 import {listToggle} from "../util/fixBrowserBehavior";
 import {hasClosestBlock, hasClosestByAttribute, hasClosestByClassName, hasClosestByMatchTag} from "../util/hasClosest";
 import {getEditorRange, getSelectPosition, setRangeByWbr, setSelectionFocus} from "../util/selection";
+import {splitEdgeSpace} from "../util/splitEdgeSpace";
 import {highlightToolbarIR} from "./highlightToolbarIR";
 import {input} from "./input";
 
@@ -205,8 +206,7 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
             let html;
             let keepSelection = false;
             const selected = range.toString();
-            // 选区首尾有空白时星号可能仍是普通文本，选区标记要留在星号内侧。
-            const wrapBold = commandName === "bold" && selected.trim() === selected;
+            const wrapBold = commandName === "bold";
             if (selected === "") {
                 html = `${prefix}<wbr>${suffix}`;
             } else {
@@ -214,10 +214,18 @@ export const processToolbar = (vditor: IVditor, actionBtn: Element, prefix: stri
                     html = `${prefix}\n${selected}<wbr>${suffix}`;
                 } else if (commandName === "table") {
                     html = `${prefix}${selected}<wbr>${suffix}`;
+                } else if (commandName === "inline-code") {
+                    html = `${prefix}<wbr>${selected}<wbr>${suffix}`;
+                    keepSelection = true;
                 } else {
+                    const {leading, content, trailing} = splitEdgeSpace(selected);
+                    if (content === "") {
+                        // 仅选中空白时没有可格式化的内容
+                        return;
+                    }
                     // 选区位于单词内部时，紧贴星号的光标标记会让 Lute 把加粗语法解析成普通文本。
-                    html = wrapBold ? `<wbr>${prefix}${selected}${suffix}<wbr>` :
-                        `${prefix}<wbr>${selected}<wbr>${suffix}`;
+                    html = leading + (wrapBold ? `<wbr>${prefix}${content}${suffix}<wbr>` :
+                        `${prefix}<wbr>${content}<wbr>${suffix}`) + trailing;
                     keepSelection = true;
                 }
                 range.deleteContents();
