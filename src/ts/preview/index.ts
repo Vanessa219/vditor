@@ -21,6 +21,7 @@ import {setSelectionFocus} from "../util/selection";
 import {previewImage} from "./image";
 
 export class Preview {
+    private readonly i18n = window.VditorI18n;
     public element: HTMLElement;
     public previewElement: HTMLElement;
     private mdTimeoutId: number;
@@ -98,10 +99,10 @@ export class Preview {
                     actionHtml.push(`<button type="button" data-type="mobile">Mobile/Wechat</button>`);
                     break;
                 case "mp-wechat":
-                    actionHtml.push(`<button type="button" data-type="mp-wechat" class="vditor-tooltipped vditor-tooltipped__w" aria-label="复制到公众号"><svg><use xlink:href="#vditor-icon-mp-wechat"></use></svg></button>`);
+                    actionHtml.push(`<button type="button" data-type="mp-wechat" class="vditor-tooltipped vditor-tooltipped__w" aria-label="${Lute.EscapeHTMLStr(this.i18n.copyWeChat || "Copy to WeChat Official Accounts")}"><svg><use xlink:href="#vditor-icon-mp-wechat"></use></svg></button>`);
                     break;
                 case "zhihu":
-                    actionHtml.push(`<button type="button" data-type="zhihu" class="vditor-tooltipped vditor-tooltipped__w" aria-label="复制到知乎"><svg><use xlink:href="#vditor-icon-zhihu"></use></svg></button>`);
+                    actionHtml.push(`<button type="button" data-type="zhihu" class="vditor-tooltipped vditor-tooltipped__w" aria-label="${Lute.EscapeHTMLStr(this.i18n.copyZhihu || "Copy to Zhihu")}"><svg><use xlink:href="#vditor-icon-zhihu"></use></svg></button>`);
                     break;
             }
         }
@@ -289,6 +290,8 @@ export class Preview {
         document.execCommand("copy");
         copyElement.remove();
 
-        vditor.tip.show(['zhihu', 'mp-wechat'].includes(type) ? `已复制，可到${type === "zhihu" ? "知乎" : "微信公众号平台"}进行粘贴` : `已复制到剪切板`);
+        const message = type === "zhihu" ? this.i18n.copiedZhihu :
+            type === "mp-wechat" ? this.i18n.copiedWeChat : this.i18n.copied;
+        vditor.tip.show(Lute.EscapeHTMLStr(message || this.i18n.copied || "Copied"));
     }
 }

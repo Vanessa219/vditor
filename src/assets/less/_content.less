@@ -174,6 +174,68 @@
   }
 
   &-tip {
+    &:has(.vditor-tip__info, .vditor-tip__help) {
+      left: 0;
+      right: 0;
+      margin: 0 auto;
+      width: max-content;
+      max-width: calc(100% - 48px);
+
+      .vditor-tip__content {
+        box-sizing: border-box;
+        width: 100%;
+        margin-left: 0;
+        padding: 18px 24px;
+        font-size: 14px;
+        line-height: 22px;
+        overflow-wrap: anywhere;
+      }
+
+      .vditor-tip__close {
+        top: 4px;
+        right: 4px;
+        width: 20px;
+        line-height: 20px;
+        font-size: 12px;
+        text-align: center;
+      }
+    }
+
+    &__info {
+      max-width: 480px;
+      text-align: start;
+
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 14px;
+        margin: 0;
+      }
+
+      dd {
+        margin: 0;
+      }
+    }
+
+    &__help {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      width: 360px;
+      max-width: 100%;
+      text-align: start;
+
+      > div {
+        flex: 1 1 160px;
+      }
+
+      > div > ul {
+        list-style: none;
+        padding: 0;
+        margin: 4px 0 0;
+      }
+    }
+
     position: absolute;
     font-size: 12px;
     top: 10px;
