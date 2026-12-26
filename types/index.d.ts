@@ -947,7 +947,7 @@ interface IVditor {
     preview?: {
         element: HTMLElement,
         previewElement: HTMLElement,
-        render(vditor: IVditor, value?: string): void,
+        render(vditor: IVditor, value?: string, markdown?: string): void,
     };
     counter?: {
         element: HTMLElement
