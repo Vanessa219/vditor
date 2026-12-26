@@ -143,7 +143,7 @@ export class Preview {
         this.element.insertBefore(actionElement, this.previewElement);
     }
 
-    public render(vditor: IVditor, value?: string) {
+    public render(vditor: IVditor, value?: string, markdown?: string) {
         clearTimeout(this.mdTimeoutId);
 
         if (this.element.style.display === "none") {
@@ -159,14 +159,13 @@ export class Preview {
             return;
         }
 
-        if (getMarkdown(vditor)
-            .replace(/^[\s\uFEFF\xA0]+|[\s\uFEFF\xA0]+$/g, "") === "") {
+        const renderStartTime = new Date().getTime();
+        const markdownText = markdown ?? getMarkdown(vditor);
+        if (!/\S/.test(markdownText)) {
             this.previewElement.innerHTML = "";
             return;
         }
 
-        const renderStartTime = new Date().getTime();
-        const markdownText = getMarkdown(vditor);
         this.mdTimeoutId = window.setTimeout(() => {
             if (vditor.options.preview.url) {
                 const xhr = new XMLHttpRequest();
