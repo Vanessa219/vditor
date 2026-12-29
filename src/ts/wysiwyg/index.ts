@@ -1,5 +1,6 @@
 import {Constants} from "../constants";
 import {hidePanel} from "../toolbar/setToolbar";
+import {activateCodePreview} from "../util/codeSelection";
 import {isCtrl, isFirefox} from "../util/compatibility";
 import {
     blurEvent,
@@ -486,7 +487,11 @@ class WYSIWYG {
                     hasClosestByClassName(getEditorRange(vditor).startContainer, "vditor-wysiwyg__preview");
             }
             if (previewElement) {
-                showCode(previewElement, vditor);
+                if (activateCodePreview(previewElement, pre => { pre.style.display = "block"; })) {
+                    scrollCenter(vditor);
+                } else {
+                    showCode(previewElement, vditor);
+                }
             }
 
             clickToc(event, vditor);

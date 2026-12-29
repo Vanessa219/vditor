@@ -66,7 +66,8 @@ describe.each([
         const initial = await state();
         expect(initial.ordinary).toBe(true);
         expect(initial.visible).toBe(true);
-        await page.click(".vditor-ir__preview");
+        await page.waitForSelector(".vditor-code__preview .hljs-keyword");
+        await page.click(".vditor-code__preview .hljs-keyword", {offset: {x: 1, y: 4}});
         await page.waitForFunction(() => document.querySelector('.vditor-ir__node--expand[data-type="code-block"]'));
         expect(await state()).toMatchObject({expanded: true, visible: false, height: 0});
         await page.keyboard.type("X");
@@ -159,7 +160,8 @@ describe.each([
     it("undoes typed code without leaving duplicate visible previews", async () => {
         await setValue();
         const original = (await state()).markdown;
-        await page.click(".vditor-ir__preview");
+        await page.waitForSelector(".vditor-code__preview .hljs-keyword");
+        await page.click(".vditor-code__preview .hljs-keyword", {offset: {x: 1, y: 4}});
         await new Promise(resolve => setTimeout(resolve, 900));
         await page.keyboard.type("X");
         expect((await state()).markdown).toContain("Xconst value");

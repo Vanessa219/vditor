@@ -1,4 +1,5 @@
 import {Constants} from "../constants";
+import {activateCodePreview} from "../util/codeSelection";
 import {isCtrl, isFirefox} from "../util/compatibility";
 import {buildTableSelectionClipboard} from "../util/pasteIntoTable";
 import {
@@ -183,6 +184,11 @@ class IR {
                     range.startContainer, "vditor-ir__preview");
             }
             if (previewElement) {
+                if (activateCodePreview(previewElement, () => expandMarker(range, vditor))) {
+                    scrollCenter(vditor);
+                    highlightToolbarIR(vditor);
+                    return;
+                }
                 if (previewElement.previousElementSibling.firstElementChild) {
                     range.selectNodeContents(previewElement.previousElementSibling.firstElementChild);
                 } else {

@@ -75,24 +75,59 @@ describe("highlighted code editing", () => {
                     toolbar: ["undo", "redo"], value: markdown, ...extra, after: () => resolve(editor)});
             });
             window.source = () => window.editor.vditor[mode].element.querySelector('[data-type="code-block"] > pre > code');
+            window.codePoint = (code, offset) => {
+                const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+                let node;
+                while ((node = walker.nextNode())) {
+                    if (offset <= node.length) return [node, offset];
+                    offset -= node.length;
+                }
+                return [code, code.childNodes.length];
+            };
             window.place = (start, end = start) => {
                 const code = window.source();
                 window.editor.vditor[mode].element.focus();
-                const point = offset => {
-                    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-                    let node;
-                    while ((node = walker.nextNode())) {
-                        if (offset <= node.length) return [node, offset];
-                        offset -= node.length;
-                    }
-                    return [code, code.childNodes.length];
-                };
-                getSelection().setBaseAndExtent(...point(start), ...point(end));
+                getSelection().setBaseAndExtent(...window.codePoint(code, start), ...window.codePoint(code, end));
             };
         }, {mode, origin, markdown, extra});
     };
 
     for (const mode of ["ir", "wysiwyg"]) {
+        it.each([[9, 9], [2, 15], [15, 2]])(`keeps the first ${mode} code preview gesture from %i to %i`, async (start, end) => {
+            await openEditor(mode);
+            await page.waitForSelector(".vditor-code__preview .hljs-keyword");
+            const [from, to] = await page.evaluate(offsets => {
+                const preview = document.querySelector(".vditor-code__preview code");
+                return offsets.map(offset => {
+                    const range = document.createRange();
+                    range.setStart(...window.codePoint(preview, offset));
+                    range.collapse(true);
+                    const rect = range.getBoundingClientRect();
+                    return {x: rect.x, y: rect.y + rect.height / 2};
+                });
+            }, [start, end]);
+            await page.mouse.move(from.x, from.y);
+            await page.mouse.down();
+            if (start !== end) await page.mouse.move(to.x, to.y, {steps: 5});
+            await page.mouse.up();
+            await page.waitForFunction(() => window.source().getBoundingClientRect().height > 0 &&
+                !window.source().parentElement.nextElementSibling.offsetHeight);
+            const positions = await page.evaluate(() => {
+                const selection = getSelection();
+                const code = window.source();
+                const offset = (node, index) => {
+                    if (!code.contains(node)) return -1;
+                    const range = document.createRange();
+                    range.selectNodeContents(code);
+                    range.setEnd(node, index);
+                    return range.toString().length;
+                };
+                return [offset(selection.anchorNode, selection.anchorOffset), offset(selection.focusNode, selection.focusOffset)];
+            });
+            expect(positions).toEqual([start, end]);
+            expect(await page.evaluate(() => window.editor.getValue())).toBe(markdown);
+        });
+
         it(`copies the full ${mode} code selection repeatedly without mutating it`, async () => {
             await openEditor(mode);
             await page.waitForFunction(() => window.source()?.querySelector(".hljs-keyword"));
