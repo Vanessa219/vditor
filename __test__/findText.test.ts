@@ -59,3 +59,38 @@ test("zero-width editor sentinels preserve text offsets and Unicode matches", ()
     expect(result.match.range.toString().replace(/\u200b/g, "")).toBe("A😀B");
     expect(findText(element, "a😀b", true).total).toBe(0);
 });
+
+test.each(["", "\u200b"])("replaces every match in a long text node with sentinel %j", sentinel => {
+    const element = document.createElement("div");
+    const paragraph = element.appendChild(document.createElement("p"));
+    const text = sentinel + ("one" + sentinel + " ").repeat(200);
+    paragraph.appendChild(document.createTextNode(text));
+    expect(replaceText(element, "one", "two", true)).toBe(200);
+    expect(element.textContent).toBe(sentinel + ("two" + sentinel + " ").repeat(200));
+});
+
+test.each(["X", "", "longer 😀"])("adjacent replacements retain only external sentinels: %j", replacement => {
+    const element = document.createElement("div");
+    element.innerHTML = "<p>\u200ba\u200bb\u200b\u200ba\u200bb\u200ba\u200bb\u200b</p>";
+    expect(replaceText(element, "ab", replacement, true)).toBe(3);
+    expect(element.textContent).toBe("\u200b" + replacement + "\u200b\u200b" + replacement +
+        "\u200b" + replacement + "\u200b");
+});
+
+test("ordered replacements cross formatted nodes and keep UTF-16 offsets", () => {
+    const element = document.createElement("div");
+    element.innerHTML = "<p>\u200bA\u200b😀<strong>\u200bB\u200bA😀\u200b</strong>B\u200b" +
+        "<em>A\u200b😀B</em>\u200b</p><p>A😀B</p>";
+    expect(replaceText(element, "a😀b", "done", false)).toBe(4);
+    expect(element.innerHTML).toBe("<p>\u200bdone<strong>\u200b\u200bdone\u200b</strong>\u200b" +
+        "<em>done</em>\u200b</p><p>done</p>");
+});
+
+test("indexed replacement locates a later Unicode match after skipped nodes and matches", () => {
+    const element = document.createElement("div");
+    element.innerHTML = "<p>\u200bA😀B\u200b <strong>A😀B</strong></p>" +
+        "<p>\u200bA\u200b😀B\u200b A😀B\u200b</p>";
+    expect(replaceText(element, "a😀b", "X", false, 3)).toBe(1);
+    expect(element.innerHTML).toBe("<p>\u200bA😀B\u200b <strong>A😀B</strong></p>" +
+        "<p>\u200bA\u200b😀B\u200b X\u200b</p>");
+});

@@ -55,23 +55,23 @@ const findUnits = (root: HTMLElement): IFindUnit[] => {
     return units;
 };
 
-const findOffset = (node: Text, offset: number, end = false) => {
+const findOffset = (text: string, offset: number, end = false, from = 0) => {
     let count = 0;
-    for (let index = 0; index < node.length; index++) {
-        if (node.data[index] === "\u200b") continue;
+    for (let index = from; index < text.length; index++) {
+        if (text[index] === "\u200b") continue;
         if (count === offset) return index;
         count++;
         if (end && count === offset) return index + 1;
     }
-    return node.length;
+    return text.length;
 };
 
 const findRange = (unit: IFindUnit, start: number, end: number) => {
     const first = unit.nodes.find(item => item.end > start);
     const last = unit.nodes.find(item => item.end >= end);
     const range = first.node.ownerDocument.createRange();
-    range.setStart(first.node, findOffset(first.node, start - first.start));
-    range.setEnd(last.node, findOffset(last.node, end - last.start, true));
+    range.setStart(first.node, findOffset(first.node.data, start - first.start));
+    range.setEnd(last.node, findOffset(last.node.data, end - last.start, true));
     return range;
 };
 
@@ -159,20 +159,26 @@ export const replaceText = (element: HTMLElement, query: string, replacement: st
             for (let position = cursor; position < unit.nodes.length && unit.nodes[position].start < end; position++) {
                 const part = unit.nodes[position];
                 const list = edits.get(part.node) || [];
-                list.push({start: findOffset(part.node, Math.max(0, start - part.start)),
-                    end: findOffset(part.node, Math.min(part.end, end) - part.start, true),
+                list.push({start: Math.max(0, start - part.start),
+                    end: Math.min(part.end, end) - part.start,
                     text: position === cursor ? text : ""});
                 edits.set(part.node, list);
             }
         }
         edits.forEach((changes, node) => {
+            const text = node.data;
             let offset = 0;
+            let textOffset = 0;
             const fragments: string[] = [];
             for (const change of changes) {
-                fragments.push(node.data.slice(offset, change.start), change.text);
-                offset = change.end;
+                // 匹配按顺序排列，从上次编辑末尾继续定位，避免反复扫描同一节点。
+                const start = findOffset(text, change.start - textOffset, false, offset);
+                const end = findOffset(text, change.end - change.start, true, start);
+                fragments.push(text.slice(offset, start), change.text);
+                offset = end;
+                textOffset = change.end;
             }
-            fragments.push(node.data.slice(offset));
+            fragments.push(text.slice(offset));
             node.data = fragments.join("");
             const code = node.parentElement.closest("code");
             if (code) codeNodes.add(code);
