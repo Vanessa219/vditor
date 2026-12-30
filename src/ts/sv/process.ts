@@ -21,9 +21,9 @@ export const processAfterRender = (vditor: IVditor, options = {
     if (options.enableAddUndoStack && vditor.options.undoDelay === 0) {
         vditor.undo.addToUndoStack(vditor);
     }
-    vditor.preview.render(vditor);
-
     const text = getMarkdown(vditor);
+    vditor.preview.render(vditor, undefined, text);
+
     if (typeof vditor.options.input === "function" && options.enableInput) {
         vditor.options.input(text);
     }
