@@ -1,8 +1,7 @@
 import {Constants} from "../constants";
-import {getMarkdown} from "../markdown/getMarkdown";
 import {renderImageCaptions} from "../markdown/imageCaptionRender";
 import {removeCurrentToolbar} from "../toolbar/setToolbar";
-import {accessLocalStorage} from "../util/compatibility";
+import {notifyAfterRender} from "../util/notifyAfterRender";
 import {listToggle} from "../util/fixBrowserBehavior";
 import {hasClosestBlock, hasClosestByAttribute, hasClosestByClassName, hasClosestByMatchTag} from "../util/hasClosest";
 import {getEditorRange, getSelectPosition, setRangeByWbr, setSelectionFocus} from "../util/selection";
@@ -59,21 +58,7 @@ export const processAfterRender = (vditor: IVditor, options = {
         if (vditor.ir.composingLock) {
             return;
         }
-        const text = getMarkdown(vditor);
-        if (typeof vditor.options.input === "function" && options.enableInput) {
-            vditor.options.input(text);
-        }
-
-        if (vditor.options.counter.enable) {
-            vditor.counter.render(vditor, text);
-        }
-
-        if (vditor.options.cache.enable && accessLocalStorage()) {
-            localStorage.setItem(vditor.options.cache.id, text);
-            if (vditor.options.cache.after) {
-                vditor.options.cache.after(text);
-            }
-        }
+        notifyAfterRender(vditor, options.enableInput);
 
         if (vditor.devtools) {
             vditor.devtools.renderEchart(vditor);

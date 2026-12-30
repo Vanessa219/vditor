@@ -1,6 +1,5 @@
-import {getMarkdown} from "../markdown/getMarkdown";
 import {renderImageCaptions} from "../markdown/imageCaptionRender";
-import {accessLocalStorage} from "../util/compatibility";
+import {notifyAfterRender} from "../util/notifyAfterRender";
 
 export const afterRenderEvent = (vditor: IVditor, options = {
     enableAddUndoStack: true,
@@ -22,21 +21,7 @@ export const afterRenderEvent = (vditor: IVditor, options = {
         if (vditor.wysiwyg.composingLock) {
             return;
         }
-        const text = getMarkdown(vditor);
-        if (typeof vditor.options.input === "function" && options.enableInput) {
-            vditor.options.input(text);
-        }
-
-        if (vditor.options.counter.enable) {
-            vditor.counter.render(vditor, text);
-        }
-
-        if (vditor.options.cache.enable && accessLocalStorage()) {
-            localStorage.setItem(vditor.options.cache.id, text);
-            if (vditor.options.cache.after) {
-                vditor.options.cache.after(text);
-            }
-        }
+        notifyAfterRender(vditor, options.enableInput);
 
         if (vditor.devtools) {
             vditor.devtools.renderEchart(vditor);
