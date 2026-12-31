@@ -59,6 +59,40 @@ describe.each(["desktop", "mobile"])("inline links on %s", (platform) => {
         }
     });
 
+    it.each(["sv", "ir", "wysiwyg"])("keeps reference targets and adjacent links after an unrelated edit in %s", async (mode) => {
+        await switchMode(mode);
+        const markdown = "before [foo][][x] and [r] and [empty]\n\n" +
+            "[foo]: /foo\n[x]: /x\n[r]: <docs/abc (1).html> \"Title\"\n[empty]: <> \"Empty\"\n";
+        await page.evaluate(({mode, markdown}) => {
+            const editor = window.vditorTest;
+            editor.setValue(markdown, true);
+            const surface = editor.vditor[mode].element;
+            surface.focus();
+            if (mode === "sv") {
+                surface.setSelectionRange(0, "before".length);
+                return;
+            }
+            const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT);
+            let text;
+            while ((text = walker.nextNode())) {
+                const start = text.data.indexOf("before");
+                if (start !== -1) {
+                    getSelection().setBaseAndExtent(text, start, text, start + "before".length);
+                    return;
+                }
+            }
+            throw new Error("Missing editable text");
+        }, {mode, markdown});
+        await page.keyboard.type("after");
+        await page.waitForFunction(() => window.vditorTest.getValue().startsWith("after "));
+        const result = await page.evaluate((edited) => {
+            const standard = Lute.New();
+            const saved = window.vditorTest.getValue();
+            return {actual: standard.Md2HTML(saved), expected: standard.Md2HTML(edited)};
+        }, markdown.replace("before", "after"));
+        expect(result.actual).toBe(result.expected);
+    });
+
     it("preserves link metadata through mode switches", async () => {
         const markdown = 'before [](<url 1> "title") after';
         await page.evaluate((markdown) => window.vditorTest.setValue(markdown, true), markdown);
