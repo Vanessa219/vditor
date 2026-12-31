@@ -11,11 +11,19 @@ import {renderToc} from "../util/toc";
 import {codeRender} from "../markdown/codeRender";
 import {highlightRender} from "../markdown/highlightRender";
 
+const sourceSelection = (element: HTMLTextAreaElement) =>
+    [element.selectionStart, element.selectionEnd, element.selectionDirection] as const;
+
+interface IUndoStep {
+    patches: DiffMatchPatch.patch_obj[];
+    selection?: ReturnType<typeof sourceSelection>;
+}
+
 interface IUndo {
     hasUndo: boolean;
     lastText: string;
-    redoStack: DiffMatchPatch.patch_obj[][];
-    undoStack: DiffMatchPatch.patch_obj[][];
+    redoStack: IUndoStep[];
+    undoStack: IUndoStep[];
 }
 
 class Undo {
@@ -68,7 +76,7 @@ class Undo {
             return;
         }
         this[vditor.currentMode].redoStack.push(state);
-        this.renderDiff(state, vditor);
+        this.renderDiff(state.patches, vditor);
         this[vditor.currentMode].hasUndo = true;
         // undo 操作后，需要关闭 hint
         hidePanel(vditor, ["hint"]);
@@ -85,7 +93,7 @@ class Undo {
             return;
         }
         this[vditor.currentMode].undoStack.push(state);
-        this.renderDiff(state, vditor, true);
+        this.renderDiff(state.patches, vditor, true);
     }
 
     private flushPendingUndoStack(vditor: IVditor) {
@@ -100,8 +108,8 @@ class Undo {
         if (vditor.currentMode !== "sv" && getSelection().rangeCount === 0) {
             return;
         }
-        if (this[vditor.currentMode].undoStack.length !== 1 || this[vditor.currentMode].undoStack[0].length === 0 ||
-            this[vditor.currentMode].redoStack.length > 0) {
+        const history = this[vditor.currentMode];
+        if (history.undoStack.length !== 1 || history.redoStack.length > 0) {
             return;
         }
         if (isFirefox() && event.key === "Backspace") {
@@ -112,43 +120,57 @@ class Undo {
             // Safari keydown 在 input 之后，不需要重复记录历史
             return;
         }
+        const first = history.undoStack[0];
+        if (vditor.currentMode === "sv") {
+            // 延迟记录输入时，只能更新与当前正文相同的初始快照。
+            if (history.lastText === vditor.sv.element.value) {
+                first.selection = sourceSelection(vditor.sv.element);
+            }
+            return;
+        }
+        if (!first.patches.length) {
+            return;
+        }
         // 首次输入前仅恢复已有选区，重新定位折叠光标会影响 Windows Chrome 的输入。
-        const text = this.addCaret(vditor, vditor.currentMode !== "sv" && !getSelection().isCollapsed);
+        const text = this.addCaret(vditor, !getSelection().isCollapsed);
         if (text.replace("<wbr>", "").replace(" vditor-ir__node--expand", "")
-            !== this[vditor.currentMode].undoStack[0][0].diffs[0][1].replace("<wbr>", "")) {
+            !== first.patches[0].diffs[0][1].replace("<wbr>", "")) {
             // 当还不没有存入 undo 栈时，按下 ctrl 后会覆盖 lastText
             return;
         }
-        this[vditor.currentMode].undoStack[0][0].diffs[0][1] = text;
-        this[vditor.currentMode].lastText = text;
+        first.patches[0].diffs[0][1] = text;
+        history.lastText = text;
     }
 
     public addToUndoStack(vditor: IVditor) {
         if (vditor[vditor.currentMode].composingLock) {
             return;
         }
-        const text = this.addCaret(vditor, true);
-        if (this[vditor.currentMode].undoStack.length > 0 &&
-            text.replace("<wbr>", "") === this[vditor.currentMode].lastText.replace("<wbr>", "")) {
+        // 源码中的 <wbr> 是正文，选区随历史记录单独保存，不参与文本比较或差异计算。
+        const source = vditor.currentMode === "sv" ? vditor.sv.element : undefined;
+        const text = source ? source.value : this.addCaret(vditor, true);
+        const history = this[vditor.currentMode];
+        if (history.undoStack.length > 0 && (source ? text === history.lastText :
+            text.replace("<wbr>", "") === history.lastText.replace("<wbr>", ""))) {
             return;
         }
-        const diff = this.dmp.diff_main(text, this[vditor.currentMode].lastText, true);
-        const patchList = this.dmp.patch_make(text, this[vditor.currentMode].lastText, diff);
-        if (patchList.length === 0 && this[vditor.currentMode].undoStack.length > 0) {
+        const diff = this.dmp.diff_main(text, history.lastText, true);
+        const patches = this.dmp.patch_make(text, history.lastText, diff);
+        if (patches.length === 0 && history.undoStack.length > 0) {
             return;
         }
-        this[vditor.currentMode].lastText = text;
-        this[vditor.currentMode].undoStack.push(patchList);
-        if (this[vditor.currentMode].undoStack.length > this.stackSize) {
-            this[vditor.currentMode].undoStack.shift();
+        history.lastText = text;
+        history.undoStack.push({patches, selection: source && sourceSelection(source)});
+        if (history.undoStack.length > this.stackSize) {
+            history.undoStack.shift();
         }
-        if (this[vditor.currentMode].hasUndo) {
-            this[vditor.currentMode].redoStack = [];
-            this[vditor.currentMode].hasUndo = false;
+        if (history.hasUndo) {
+            history.redoStack = [];
+            history.hasUndo = false;
             disableToolbar(vditor.toolbar.elements, ["redo"]);
         }
 
-        if (this[vditor.currentMode].undoStack.length > 1) {
+        if (history.undoStack.length > 1) {
             enableToolbar(vditor.toolbar.elements, ["undo"]);
         }
     }
@@ -169,11 +191,12 @@ class Undo {
 
         this[vditor.currentMode].lastText = text;
         if (vditor.currentMode === "sv") {
-            const caretIndex = text.indexOf("<wbr>");
-            vditor.sv.element.value = text.replace("<wbr>", "");
+            const stack = this.sv.undoStack;
+            const selection = stack[stack.length - 1].selection;
+            vditor.sv.element.value = text;
             vditor.sv.element.focus();
-            if (caretIndex > -1) {
-                vditor.sv.element.setSelectionRange(caretIndex, caretIndex);
+            if (selection) {
+                vditor.sv.element.setSelectionRange(...selection);
             }
         } else {
             vditor[vditor.currentMode].element.innerHTML = text;
@@ -266,11 +289,6 @@ class Undo {
     }
 
     private addCaret(vditor: IVditor, setFocus = false) {
-        if (vditor.currentMode === "sv") {
-            const element = vditor.sv.element;
-            return element.value.substring(0, element.selectionStart) + "<wbr>" +
-                element.value.substring(element.selectionStart);
-        }
         let cloneRange: Range;
         if (getSelection().rangeCount !== 0 && !vditor[vditor.currentMode].element.querySelector("wbr")) {
             const range = getSelection().getRangeAt(0);
