@@ -239,20 +239,45 @@ export const setRangeByWbr = (element: HTMLElement, range: Range) => {
     setSelectionFocus(range);
 };
 
-export const insertHTML = (html: string, vditor: IVditor) => {
-    // 使用 lute 方法会添加 p 元素，只有一个 p 元素的时候进行删除
+// 全选粘贴只需找到第一个正文节点，不必拼接大文档的全部文本。
+const hasDocumentContent = (root: HTMLElement) => {
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === Node.TEXT_NODE ? /[^\s\u200b]/.test(node.nodeValue) :
+            (node as Element).matches("img, input, hr, table, pre, video, audio, iframe, svg, canvas, object, embed")) {
+            return true;
+        }
+    }
+    return false;
+};
+
+export const insertHTML = (html: string, vditor: IVditor, plainPaste = false) => {
     const tempElement = document.createElement("div");
     tempElement.innerHTML = html;
+    const range = getEditorRange(vditor);
+    const root = vditor[vditor.currentMode].element;
+    const selection = plainPaste && getSelection();
+    // 全选时浏览器的删除命令会保留首个列表或段落外壳。只替换编辑区根节点的完整选区。
+    if (selection && selection.rangeCount === 1 && selection.getRangeAt(0) === range &&
+        range.startContainer === root && range.startOffset === 0 &&
+        range.endContainer === root && range.endOffset === root.childNodes.length &&
+        hasDocumentContent(root)) {
+        if (!tempElement.firstElementChild) {
+            return;
+        }
+        range.deleteContents();
+    }
+
+    // 使用 lute 方法会添加 p 元素，只有一个 p 元素的时候进行删除
     const tempBlockElement = tempElement.querySelectorAll("p");
     if (tempBlockElement.length === 1 && !tempBlockElement[0].previousSibling && !tempBlockElement[0].nextSibling &&
-        vditor[vditor.currentMode].element.children.length > 0 && tempElement.firstElementChild.tagName === "P") {
+        root.children.length > 0 && tempElement.firstElementChild.tagName === "P") {
         html = tempBlockElement[0].innerHTML.trim();
     }
 
     const pasteElement = document.createElement("div");
     pasteElement.innerHTML = html;
 
-    const range = getEditorRange(vditor);
     if (range.toString() !== "") {
         if (vditor.currentMode === "ir") {
             vditor.ir.preventInput = true;
@@ -268,7 +293,7 @@ export const insertHTML = (html: string, vditor: IVditor) => {
         pasteElement.lastElementChild.insertAdjacentHTML("beforeend", "<wbr>");
         const blockElement = hasClosestBlock(range.startContainer);
         if (!blockElement) {
-            vditor[vditor.currentMode].element.insertAdjacentHTML("beforeend", pasteElement.innerHTML);
+            root.insertAdjacentHTML("beforeend", pasteElement.innerHTML);
         } else {
             const liElement = hasClosestByMatchTag(range.startContainer, "LI");
             if (liElement && pasteElement.childElementCount === 1 && (pasteElement.firstElementChild.tagName === "UL" ||
@@ -286,7 +311,7 @@ export const insertHTML = (html: string, vditor: IVditor) => {
                 blockElement.insertAdjacentHTML("afterend", pasteElement.innerHTML);
             }
         }
-        setRangeByWbr(vditor[vditor.currentMode].element, range);
+        setRangeByWbr(root, range);
     } else {
         const pasteTemplate = document.createElement("template");
         pasteTemplate.innerHTML = html;

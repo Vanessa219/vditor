@@ -1682,16 +1682,18 @@ export const paste = async (vditor: IVditor, event: (ClipboardEvent | DragEvent)
                 return;
             }
             textPlain = getPastedLink(vditor, textPlain);
+            const plainPaste = "clipboardData" in event && transfer.types?.length === 1 &&
+                transfer.types[0] === "text/plain";
             if (pasteIntoTable(vditor, "", textPlain)) {
                 // 单元格填充与普通粘贴共用后续规范化和撤销记录。
             } else if (vditor.currentMode === "ir") {
                 renderers.Md2VditorIRDOM = {renderLinkDest};
                 vditor.lute.SetJSRenderers({renderers});
-                insertHTML(Lute.Sanitize(vditor.lute.Md2VditorIRDOM(textPlain)), vditor);
+                insertHTML(Lute.Sanitize(vditor.lute.Md2VditorIRDOM(textPlain)), vditor, plainPaste);
             } else if (vditor.currentMode === "wysiwyg") {
                 renderers.Md2VditorDOM = {renderLinkDest};
                 vditor.lute.SetJSRenderers({renderers});
-                insertHTML(Lute.Sanitize(vditor.lute.Md2VditorDOM(textPlain)), vditor);
+                insertHTML(Lute.Sanitize(vditor.lute.Md2VditorDOM(textPlain)), vditor, plainPaste);
             } else {
                 if (vditor.options.upload.linkToImgUrl || vditor.options.upload.linkToImgHandler ||
                     vditor.options.upload.renderLinkDest) {
