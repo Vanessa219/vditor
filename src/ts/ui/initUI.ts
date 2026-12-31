@@ -6,7 +6,7 @@ import {bindTableWheel} from "../util/tableWheel";
 import {setContentTheme} from "./setContentTheme";
 import {setTheme} from "./setTheme";
 
-export const initUI = (vditor: IVditor) => {
+export const initUI = (vditor: IVditor, signal: AbortSignal) => {
   vditor.element.innerHTML = "";
   vditor.element.classList.add("vditor");
   [vditor.wysiwyg.element, vditor.ir.element].forEach(element => {
@@ -75,7 +75,7 @@ export const initUI = (vditor: IVditor) => {
 
   vditor.element.appendChild(contentElement);
   vditor.outline.bindResize(vditor);
-  bindTableWheel(vditor.element);
+  bindTableWheel(contentElement);
 
   contentElement.addEventListener("click", () => {
     hidePanel(vditor, ["subToolbar"]);
@@ -87,30 +87,47 @@ export const initUI = (vditor: IVditor) => {
       '<iframe id="vditorExportIframe" style="width: 100%;height: 0;border: 0"></iframe>');
   }
 
-  setEditMode(vditor, vditor.options.mode, afterRender(vditor));
+  setEditMode(vditor, vditor.options.mode, getInitialValue(vditor));
 
   document.execCommand("DefaultParagraphSeparator", false, "p");
 
-  if (navigator.userAgent.indexOf("iPhone") > -1 && typeof window.visualViewport !== "undefined") {
+  const resize = () => {
+    // 标签页被宿主隐藏时不根据零宽度重算布局。
+    if (vditor.element.hidden) {
+      return;
+    }
+    setPadding(vditor);
+    setTypewriterPosition(vditor);
+  };
+  window.addEventListener("resize", resize, {signal});
+  const visibility = new MutationObserver(resize);
+  visibility.observe(vditor.element, {attributeFilter: ["hidden"]});
+  signal.addEventListener("abort", () => visibility.disconnect(), {once: true});
+
+  if (navigator.userAgent.indexOf("iPhone") > -1 && window.visualViewport) {
     // https://github.com/Vanessa219/vditor/issues/379
-    let pendingUpdate = false;
+    let frame: number;
     const viewportHandler = () => {
-      if (pendingUpdate) {
+      if (frame !== undefined || vditor.element.hidden) {
         return;
       }
-      pendingUpdate = true;
-
-      requestAnimationFrame(() => {
-        pendingUpdate = false;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
         const layoutViewport = vditor.toolbar.element;
         layoutViewport.style.transform = "none";
-        if (layoutViewport.getBoundingClientRect().top < 0) {
-          layoutViewport.style.transform = `translate(0, ${-layoutViewport.getBoundingClientRect().top}px)`;
+        const top = layoutViewport.getBoundingClientRect().top;
+        if (top < 0) {
+          layoutViewport.style.transform = `translate(0, ${-top}px)`;
         }
       });
     };
-    window.visualViewport.addEventListener("scroll", viewportHandler);
-    window.visualViewport.addEventListener("resize", viewportHandler);
+    window.visualViewport.addEventListener("scroll", viewportHandler, {signal});
+    window.visualViewport.addEventListener("resize", viewportHandler, {signal});
+    signal.addEventListener("abort", () => {
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+      }
+    }, {once: true});
   }
 };
 
@@ -164,21 +181,7 @@ export const setTypewriterPosition = (vditor: IVditor) => {
   }
 };
 
-let resizeCb: () => void;
-
-export function UIUnbindListener() {
-  window.removeEventListener("resize", resizeCb);
-}
-
-const afterRender = (vditor: IVditor) => {
-  setTypewriterPosition(vditor);
-  UIUnbindListener();
-  window.addEventListener("resize", resizeCb = () => {
-    setPadding(vditor);
-    setTypewriterPosition(vditor);
-  });
-
-  // set default value
+const getInitialValue = (vditor: IVditor) => {
   let initValue = accessLocalStorage() && localStorage.getItem(vditor.options.cache.id);
   if (!vditor.options.cache.enable || !initValue) {
     if (vditor.options.value) {

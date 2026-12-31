@@ -29,9 +29,12 @@ describe("image dragging", () => {
     };
 
     const drag = async (mode, copy = false) => {
-        const points = await page.evaluate(mode => {
+        const points = await page.evaluate(async mode => {
             const root = window.testEditor.vditor[mode].element;
-            const imageRect = root.querySelector("img").getBoundingClientRect();
+            const image = root.querySelector("img");
+            // 浏览器在图片解码前可以命中元素，但不会开始原生拖动。
+            await image.decode();
+            const imageRect = image.getBoundingClientRect();
             const range = document.createRange();
             const text = Array.from(root.querySelectorAll("p")).find(p => p.textContent === "target").firstChild;
             range.setStart(text, text.textContent.length); range.collapse(true);

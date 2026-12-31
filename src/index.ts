@@ -19,7 +19,7 @@ import {Tip} from "./ts/tip/index";
 import {Toolbar} from "./ts/toolbar/index";
 import {disableToolbar, hidePanel} from "./ts/toolbar/setToolbar";
 import {enableToolbar} from "./ts/toolbar/setToolbar";
-import {initUI, UIUnbindListener} from "./ts/ui/initUI";
+import {initUI} from "./ts/ui/initUI";
 import {setCodeTheme} from "./ts/ui/setCodeTheme";
 import {setContentTheme} from "./ts/ui/setContentTheme";
 import {setPreviewMode} from "./ts/ui/setPreviewMode";
@@ -44,7 +44,7 @@ import {Find} from "./ts/find/index";
 class Vditor extends VditorMethod {
     public readonly version: string;
     public vditor: IVditor;
-    private isDestroyed = false;
+    private readonly lifetime = new AbortController();
 
     /**
      * @param id 要挂载 Vditor 的元素或者元素 ID。
@@ -103,6 +103,9 @@ class Vditor extends VditorMethod {
     }
 
     private showErrorTip(error: string) {
+        if (this.lifetime.signal.aborted) {
+            return;
+        }
         const tip = new Tip();
         document.body.appendChild(tip.element);
         tip.show(error, 0);
@@ -436,22 +439,31 @@ class Vditor extends VditorMethod {
 
     /** 销毁编辑器 */
     public destroy() {
+        if (this.lifetime.signal.aborted) {
+            return;
+        }
+        this.lifetime.abort();
+        // 语言文件加载完成前还没有创建编辑器组件。
+        if (!this.vditor) {
+            return;
+        }
+        clearTimeout(this.vditor.sv.processTimeoutId);
+        clearTimeout(this.vditor.ir.processTimeoutId);
+        clearTimeout(this.vditor.ir.hlToolbarTimeoutId);
+        clearTimeout(this.vditor.wysiwyg.afterRenderTimeoutId);
+        clearTimeout(this.vditor.wysiwyg.hlToolbarTimeoutId);
         this.vditor.find.destroy();
         this.vditor.hint.destroy();
         this.vditor.tip.hide();
-        this.vditor.element.innerHTML = this.vditor.originalInnerHTML;
-        this.vditor.element.classList.remove("vditor");
-        this.vditor.element.removeAttribute("style");
-        const iconScript = document.getElementById("vditorIconScript");
-        if (iconScript) {
-            iconScript.remove();
-        }
-        this.clearCache();
-
-        UIUnbindListener();
         this.vditor.wysiwyg.unbindListener();
         this.vditor.options.after = undefined;
-        this.isDestroyed = true;
+        // 等待 Lute 时尚未挂载，不改动宿主内容和缓存。
+        if (this.vditor.preview) {
+            this.vditor.element.innerHTML = this.vditor.originalInnerHTML;
+            this.vditor.element.classList.remove("vditor");
+            this.vditor.element.removeAttribute("style");
+            this.clearCache();
+        }
     }
 
     /** 获取评论 ID */
@@ -558,7 +570,8 @@ class Vditor extends VditorMethod {
     }
 
     private init(id: HTMLElement, mergedOptions: IOptions) {
-        if (this.isDestroyed) {
+        const signal = this.lifetime.signal;
+        if (signal.aborted) {
             return;
         }
         this.vditor = {
@@ -596,6 +609,9 @@ class Vditor extends VditorMethod {
             `${mergedOptions.cdn}/dist/js/lute/lute.min.js`,
             "vditorLuteScript",
         ).then(() => {
+            if (signal.aborted) {
+                return;
+            }
             this.vditor.lute = setLute({
                 autoSpace: this.vditor.options.preview.markdown.autoSpace,
                 callout: this.vditor.options.preview.markdown.callout,
@@ -624,15 +640,15 @@ class Vditor extends VditorMethod {
                 toc: this.vditor.options.preview.markdown.toc,
             });
 
-            this.vditor.preview = new Preview(this.vditor);
+            this.vditor.preview = new Preview(this.vditor, signal);
 
-            initUI(this.vditor);
+            initUI(this.vditor, signal);
 
             if (mergedOptions.after) {
                 mergedOptions.after();
             }
-            if (mergedOptions.icon) {
-                // 防止初始化 2 个编辑器时加载 2 次
+            if (!signal.aborted && mergedOptions.icon) {
+                // 图标脚本和它插入的 SVG 由整个页面共享。
                 addScript(`${mergedOptions.cdn}/dist/js/icons/${mergedOptions.icon}.js`, "vditorIconScript");
             }
         });

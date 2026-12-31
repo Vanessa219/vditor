@@ -133,6 +133,8 @@ describe.each([
 
     it("updates the same code block from ordinary to math and back through language editing", async () => {
         await setValue("javascript", "x+1");
+        // 只保留初始快照，覆盖首次输入前记录光标的路径。
+        await page.evaluate(() => window.vditorTest.clearStack());
         await page.click(".vditor-ir__preview");
         await editLanguage("math");
         await page.waitForSelector('.vditor-ir__preview .katex');

@@ -26,7 +26,8 @@ export class Preview {
     public previewElement: HTMLElement;
     private mdTimeoutId: number;
 
-    constructor(vditor: IVditor) {
+    constructor(vditor: IVditor, private readonly signal: AbortSignal) {
+        signal.addEventListener("abort", () => clearTimeout(this.mdTimeoutId), {once: true});
         this.element = document.createElement("div");
         this.element.className = `vditor-preview`;
         this.previewElement = document.createElement("div");
@@ -145,6 +146,9 @@ export class Preview {
 
     public render(vditor: IVditor, value?: string) {
         clearTimeout(this.mdTimeoutId);
+        if (this.signal.aborted) {
+            return;
+        }
 
         if (this.element.style.display === "none") {
             if (this.element.getAttribute("data-type") === "renderPerformance") {
@@ -172,8 +176,15 @@ export class Preview {
                 const xhr = new XMLHttpRequest();
                 xhr.open("POST", vditor.options.preview.url);
                 xhr.setRequestHeader("Content-Type", "application/json;charset=UTF-8");
+                const cancel = () => {
+                    // abort 也会触发 DONE，不再回退到本地渲染。
+                    xhr.onreadystatechange = null;
+                    xhr.abort();
+                };
+                this.signal.addEventListener("abort", cancel, {once: true});
                 xhr.onreadystatechange = () => {
                     if (xhr.readyState === XMLHttpRequest.DONE) {
+                        this.signal.removeEventListener("abort", cancel);
                         if (xhr.status === 200) {
                             const responseJSON = JSON.parse(xhr.responseText);
                             if (responseJSON.code !== 0) {

@@ -112,7 +112,8 @@ class Undo {
             // Safari keydown 在 input 之后，不需要重复记录历史
             return;
         }
-        const text = this.addCaret(vditor);
+        // 首次输入前仅恢复已有选区，重新定位折叠光标会影响 Windows Chrome 的输入。
+        const text = this.addCaret(vditor, vditor.currentMode !== "sv" && !getSelection().isCollapsed);
         if (text.replace("<wbr>", "").replace(" vditor-ir__node--expand", "")
             !== this[vditor.currentMode].undoStack[0][0].diffs[0][1].replace("<wbr>", "")) {
             // 当还不没有存入 undo 栈时，按下 ctrl 后会覆盖 lastText
@@ -120,7 +121,6 @@ class Undo {
         }
         this[vditor.currentMode].undoStack[0][0].diffs[0][1] = text;
         this[vditor.currentMode].lastText = text;
-        // 不能添加 setSelectionFocus(cloneRange); 否则 windows chrome 首次输入会烂
     }
 
     public addToUndoStack(vditor: IVditor) {
