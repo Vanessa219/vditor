@@ -13,8 +13,9 @@ describe("Markdown clipboard paste", () => {
     afterAll(async () => { await browser?.close(); });
 
     for (const mode of ["sv", "ir", "wysiwyg"]) {
-        it(`pastes formulas and Markdown with HTML without an outer code block in ${mode}`, async () => {
+        it(`pastes formulas, task tables and Markdown with HTML in ${mode}`, async () => {
             for (const fixture of [
+                {text: "- [ ] \n  |a|\n  |-|\n  |b|\n\nafter\n", metadata: "", html: "", task: true},
                 {text: "设 $2(z+\\bar{z})+3(z-\\bar{z})=4+6i$ , 则 $z=(\\quad)$ .", metadata: "",
                     html: '<pre style="white-space: pre-wrap">formula</pre>'},
                 {text: "```python\nprint(1)\n```\n\n<div>\n<table><tr><td>value</td></tr></table>\n</div>",
@@ -48,9 +49,14 @@ describe("Markdown clipboard paste", () => {
                     if (fixture.metadata) data.setData("vscode-editor-data", fixture.metadata);
                     editable.dispatchEvent(new ClipboardEvent("paste", {clipboardData: data, bubbles: true}));
                     await new Promise(resolve => setTimeout(resolve, 250));
-                    return editor.getValue();
+                    return fixture.task ? Lute.New().Md2HTML(editor.getValue()) : editor.getValue();
                 }, {mode, fixture});
-                if (fixture.metadata) {
+                if (fixture.task) {
+                    expect(value).toContain('type="checkbox"');
+                    expect(value).toContain("<th>a</th>");
+                    expect(value).toContain("<td>b</td>");
+                    expect(value).toContain("</ul>\n<p>after</p>");
+                } else if (fixture.metadata) {
                     expect(value).toContain("```python\nprint(1)\n```");
                     expect(value).toContain("value");
                     expect(value).not.toMatch(/^```\n/);
