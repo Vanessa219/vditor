@@ -612,7 +612,7 @@ export const highlightToolbarWYSIWYG = (vditor: IVditor) => {
         vditor.wysiwyg.element
             .querySelectorAll(".vditor-wysiwyg__preview")
             .forEach((itemElement) => {
-                if (!blockRenderElement || (blockRenderElement && isBlock && !blockRenderElement.contains(itemElement))) {
+                if (!blockRenderElement || !blockRenderElement.contains(itemElement)) {
                     const previousElement = itemElement.previousElementSibling as HTMLElement;
                     previousElement.style.display = "none";
                 }
