@@ -29,4 +29,43 @@ describe("WYSIWYG inline code", () => {
         await page.keyboard.press("ArrowDown");
         expect(await paragraph()).toBe(2);
     });
+
+    it.each([
+        ["td", false, "` two three`", "`a two three`"],
+        ["th", true, "``two`three``", "``atwo`three``"],
+    ])("keeps inline code after a line break at its start in a %s", async (tag, shift, code, typed) => {
+        const cell = "one " + code + " end";
+        const value = tag === "td" ? `| A |\n| - |\n| ${cell} |\n` : `| ${cell} |\n| - |\n| A |\n`;
+        await newEditor(page, {value});
+        const original = await page.evaluate(tag => {
+            const editor = window.testEditor;
+            const root = editor.vditor.wysiwyg.element;
+            root.focus();
+            const text = root.querySelector(tag + " code").firstChild;
+            getSelection().collapse(text, text.data.startsWith("\u200b") ? 1 : 0);
+            return editor.getValue();
+        }, tag);
+        if (shift) {
+            await page.keyboard.down("Shift");
+        }
+        await page.keyboard.press("Enter");
+        if (shift) {
+            await page.keyboard.up("Shift");
+        }
+        const saved = await page.evaluate(() => window.testEditor.getValue());
+        expect(saved).toContain("one <br />" + code + " end");
+        await page.keyboard.type("a");
+        expect(await page.evaluate(() => window.testEditor.getValue())).toContain("one <br />" + typed + " end");
+        const history = await page.evaluate(() => {
+            const editor = window.testEditor;
+            const state = editor.vditor;
+            return ["undo", "undo", "redo"].map(action => {
+                state.undo[action](state);
+                return editor.getValue();
+            });
+        });
+        expect(history).toEqual([saved, original, saved]);
+        await newEditor(page, {value: saved});
+        expect(await page.evaluate(() => window.testEditor.getValue())).toBe(saved);
+    });
 });

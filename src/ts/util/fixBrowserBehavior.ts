@@ -955,8 +955,17 @@ export const fixTable = (vditor: IVditor, event: KeyboardEvent, range: Range) =>
                 cellElement.insertAdjacentHTML("beforeend", "<br>");
             }
             const brElement = document.createElement("br");
-            range.insertNode(brElement);
-            range.setStartAfter(brElement);
+            const code = vditor.currentMode === "wysiwyg" && hasClosestByMatchTag(range.commonAncestorContainer, "CODE");
+            const codeStart = code && code.textContent.startsWith(Constants.ZWSP) ? 1 : 0;
+            // Lute 只读取行内代码的首个子节点。换行放在代码前，光标留在代码内。
+            if (code && code.hasAttribute("data-marker") && !code.childElementCount && code.textContent.length > codeStart &&
+                !range.toString() && getSelectPosition(code, vditor.wysiwyg.element, range).start <= codeStart) {
+                code.before(brElement);
+                range.collapse(true);
+            } else {
+                range.insertNode(brElement);
+                range.setStartAfter(brElement);
+            }
             execAfterRender(vditor);
             scrollCenter(vditor);
             event.preventDefault();
