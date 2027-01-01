@@ -10,6 +10,7 @@ import {log} from "../util/log";
 import {processCodeRender} from "../util/processCode";
 import {getSelectPosition, setRangeByWbr} from "../util/selection";
 import {spinWithDefinitions} from "../util/spinWithDefinitions";
+import {getTableRowInput} from "../util/tableRowInput";
 import {renderToc} from "../util/toc";
 import {processAfterRender} from "./process";
 import {getMarkdown} from "../markdown/getMarkdown";
@@ -112,6 +113,7 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
     }
 
     const isIRElement = blockElement.isEqualNode(vditor.ir.element);
+    const tableRow = getTableRowInput(vditor.ir.element, blockElement, event);
     const footnoteElement = hasClosestByAttribute(blockElement, "data-type", "footnotes-block");
     let html = "";
     if (!isIRElement) {
@@ -132,7 +134,7 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
             blockElement = footnoteElement;
         }
 
-        html = blockElement.outerHTML;
+        html = tableRow?.html || blockElement.outerHTML;
 
         if (blockElement.tagName === "UL" || blockElement.tagName === "OL") {
             // 如果为列表的话，需要把上下的列表都重绘
@@ -160,11 +162,14 @@ export const input = (vditor: IVditor, range: Range, ignoreSpace = false, event?
     }
 
     log("SpinVditorIRDOM", html, "argument", vditor.options.debugger);
-    html = spinWithDefinitions(vditor.ir.element, blockElement, html, (value) => vditor.lute.SpinVditorIRDOM(value));
+    const spin = (value: string) => vditor.lute.SpinVditorIRDOM(value);
+    html = spinWithDefinitions(vditor.ir.element, blockElement, html, spin);
     log("SpinVditorIRDOM", html, "result", vditor.options.debugger);
 
     if (isIRElement) {
         blockElement.innerHTML = html;
+    } else if (tableRow) {
+        tableRow.replace(html, spin);
     } else {
         blockElement.outerHTML = html;
 
