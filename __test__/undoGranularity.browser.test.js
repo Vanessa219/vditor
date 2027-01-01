@@ -139,6 +139,41 @@ describe("native input undo granularity", () => {
             })).toEqual({composing: "startabc", disabled: "startabc"});
         });
 
+        if (mode !== "sv") {
+            it.each(["Enter", "Shift+Enter"])(`keeps a table line break from %s during the first edit in ${mode}`, async (key) => {
+                await page.goto(origin);
+                await page.evaluate(async ({mode, origin}) => {
+                    window.editor = await new Promise(resolve => {
+                        const editor = new Vditor("editor", {mode, cdn: origin,
+                            _lutePath: origin + "/js/lute/lute.min.js", i18n: window.VditorI18n,
+                            undoDelay: 0, cache: {enable: false}, toolbar: ["undo", "redo"],
+                            value: "| A | B |\n| --- | --- |\n| 1 | one two |\n", after: () => resolve(editor)});
+                    });
+                    const state = window.editor.vditor;
+                    state.options.undoDelay = 60000;
+                    const surface = state[mode].element;
+                    surface.focus();
+                    getSelection().collapse(surface.querySelector("tbody td:last-child").firstChild, 4);
+                }, {mode, origin});
+                if (key === "Shift+Enter") await page.keyboard.down("Shift");
+                await page.keyboard.press("Enter");
+                if (key === "Shift+Enter") await page.keyboard.up("Shift");
+                expect(await page.evaluate(() => window.editor.getValue())).toContain("one <br />two");
+                await page.keyboard.type("a");
+                expect(await page.evaluate(() => window.editor.getValue())).toContain("one <br />atwo");
+                expect(await page.evaluate(() => {
+                    const state = window.editor.vditor;
+                    state.undo.undo(state);
+                    return window.editor.getValue();
+                })).toContain("one two");
+                expect(await page.evaluate(() => {
+                    const state = window.editor.vditor;
+                    state.undo.redo(state);
+                    return window.editor.getValue();
+                })).toContain("one <br />atwo");
+            });
+        }
+
         for (const initialValue of ["", "start"]) {
             it(`keeps the caret inside a markerless ${JSON.stringify(initialValue)} undo snapshot in ${mode}`, async () => {
                 await page.goto(origin);

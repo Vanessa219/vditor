@@ -293,10 +293,13 @@ class Undo {
         if (getSelection().rangeCount !== 0 && !vditor[vditor.currentMode].element.querySelector("wbr")) {
             const range = getSelection().getRangeAt(0);
             if (vditor[vditor.currentMode].element.contains(range.startContainer)) {
-                cloneRange = range.cloneRange();
+                if (setFocus) {
+                    cloneRange = range.cloneRange();
+                }
                 const wbrElement = document.createElement("span");
                 wbrElement.className = "vditor-wbr";
-                range.insertNode(wbrElement);
+                // insertNode 会扩展折叠的 Range，不能让浏览器选中随后插入的换行。
+                range.cloneRange().insertNode(wbrElement);
             }
         }
         let snapshotElement: HTMLElement = vditor[vditor.currentMode].element;
