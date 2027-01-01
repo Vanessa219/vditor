@@ -7,6 +7,7 @@ import {log} from "../util/log";
 import {processCodeRender} from "../util/processCode";
 import {setRangeByWbr} from "../util/selection";
 import {spinWithDefinitions} from "../util/spinWithDefinitions";
+import {getTableRowInput} from "../util/tableRowInput";
 import {renderToc} from "../util/toc";
 import {afterRenderEvent} from "./afterRenderEvent";
 import {previoueIsEmptyA} from "./inlineTag";
@@ -71,6 +72,7 @@ export const input = (vditor: IVditor, range: Range, event?: InputEvent) => {
         }
 
         const isWYSIWYGElement = blockElement.isEqualNode(vditor.wysiwyg.element);
+        const tableRow = getTableRowInput(vditor.wysiwyg.element, blockElement, event);
         const footnoteElement = hasClosestByAttribute(blockElement, "data-type", "footnotes-block");
         const calloutElement = hasClosestByAttribute(range.startContainer, "data-type", "callout");
 
@@ -96,7 +98,7 @@ export const input = (vditor: IVditor, range: Range, event?: InputEvent) => {
                 blockElement = calloutElement;
             }
 
-            html = blockElement.outerHTML;
+            html = tableRow?.html || blockElement.outerHTML;
 
             if (blockElement.tagName === "UL" || blockElement.tagName === "OL") {
                 // 如果为列表的话，需要把上下的列表都重绘
@@ -127,11 +129,14 @@ export const input = (vditor: IVditor, range: Range, event?: InputEvent) => {
         }
 
         log("SpinVditorDOM", html, "argument", vditor.options.debugger);
-        html = spinWithDefinitions(vditor.wysiwyg.element, blockElement, html, (value) => vditor.lute.SpinVditorDOM(value));
+        const spin = (value: string) => vditor.lute.SpinVditorDOM(value);
+        html = spinWithDefinitions(vditor.wysiwyg.element, blockElement, html, spin);
         log("SpinVditorDOM", html, "result", vditor.options.debugger);
 
         if (isWYSIWYGElement) {
             blockElement.innerHTML = html;
+        } else if (tableRow) {
+            tableRow.replace(html, spin);
         } else {
             blockElement.outerHTML = html;
 
